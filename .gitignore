@@ -47,3 +47,7 @@ coverage/
 # Runtime generated
 Videos/
 recording-config.json
+recording-data.json
+monitor-history.json
+douyin-cookie.json
+scripts/test-output/

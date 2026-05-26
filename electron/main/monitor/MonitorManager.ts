@@ -4,6 +4,8 @@ import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { LiveMonitor } from './LiveMonitor'
 import { recordingManager } from '#/recording/RecordingManager'
 import type { LiveStatusCallback } from './LiveMonitor'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
 
 const logger = createLogger('MonitorManager')
 
@@ -14,10 +16,37 @@ export class MonitorManager {
   private history: MonitorHistoryRecord[] = []
   private dataSnapshots: Map<string, LiveRoomData> = new Map()
 
-  private handleEvent: LiveStatusCallback = (event) => {
-    this.events.set(event.targetId, event)
+  constructor() {
+    this.loadPersistedHistory()
+  }
 
+  private get historyFilePath(): string {
+    return path.join(process.cwd(), 'monitor-history.json')
+  }
+
+  private loadPersistedHistory(): void {
+    try {
+      if (fs.existsSync(this.historyFilePath)) {
+        const raw = JSON.parse(fs.readFileSync(this.historyFilePath, 'utf-8'))
+        if (Array.isArray(raw)) this.history = raw
+        logger.info(`加载监控历史: ${this.history.length} 条记录`)
+      }
+    } catch (err) {
+      logger.warn('加载监控历史失败', err)
+    }
+  }
+
+  private savePersistedHistory(): void {
+    try {
+      fs.writeFileSync(this.historyFilePath, JSON.stringify(this.history, null, 2))
+    } catch (err) {
+      logger.error('保存监控历史失败', err)
+    }
+  }
+
+  private handleEvent: LiveStatusCallback = (event) => {
     if (event.type !== 'data_snapshot') {
+      this.events.set(event.targetId, event)
       windowManager.send(IPC_CHANNELS.tasks.monitor.monitorEvent, event)
     }
 
@@ -42,6 +71,7 @@ export class MonitorManager {
         duration: event.data?.startTime ? event.timestamp - event.data.startTime : undefined,
       }
       this.history.unshift(record)
+      this.savePersistedHistory()
       this.trimHistory()
     }
     if (event.type === 'data_snapshot' && event.data) {
@@ -55,7 +85,22 @@ export class MonitorManager {
         platform: d.platform,
         viewerCount: d.viewerCount,
         likeCount: d.likeCount,
+        followerCount: d.followerCount,
+        giftAmount: d.giftAmount,
+        commentCount: d.commentCount,
+        orderCount: d.orderCount,
         startTime: d.startTime,
+        roomId: d.roomId,
+        shortId: d.shortId,
+        onlineCount: d.onlineCount,
+        totalUserCount: d.totalUserCount,
+        userAvatarUrl: d.userAvatarUrl,
+        shareUrl: d.shareUrl,
+        subCount: d.subCount,
+        statusCode: d.statusCode,
+        products: d.products,
+        giftUsers: d.giftUsers,
+        streamUrls: d.streamUrls,
       }
       this.dataSnapshots.set(event.targetId, snapshot)
     }

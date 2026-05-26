@@ -221,6 +221,16 @@ declare interface LiveMonitorTarget {
   createdAt: number
 }
 
+declare interface LiveGiftUser {
+  userId: string
+  nickname: string
+  avatarUrl?: string
+  giftName: string
+  giftCount: number
+  giftAmount: number
+  giftImageUrl?: string
+}
+
 declare interface LiveStatusInfo {
   isLiving: boolean
   hostName: string
@@ -232,6 +242,20 @@ declare interface LiveStatusInfo {
   coverUrl?: string
   platform: MonitorPlatform
   streamUrls?: LiveStreamUrl[]
+  followerCount?: number
+  giftAmount?: number
+  commentCount?: number
+  orderCount?: number
+  products?: LiveProductData[]
+  roomId?: string
+  shortId?: string
+  statusCode?: number
+  userAvatarUrl?: string
+  shareUrl?: string
+  onlineCount?: number
+  totalUserCount?: number
+  giftUsers?: LiveGiftUser[]
+  subCount?: number
 }
 
 declare interface LiveStreamUrl {
@@ -278,6 +302,15 @@ declare interface LiveRoomData {
   startTime?: number
   products?: LiveProductData[]
   streamUrls?: LiveStreamUrl[]
+  roomId?: string
+  shortId?: string
+  statusCode?: number
+  userAvatarUrl?: string
+  shareUrl?: string
+  onlineCount?: number
+  totalUserCount?: number
+  giftUsers?: LiveGiftUser[]
+  subCount?: number
 }
 
 declare interface LiveProductData {
@@ -285,6 +318,10 @@ declare interface LiveProductData {
   name: string
   price: number
   sales?: number
+  coverUrl?: string
+  marketPrice?: number
+  status?: number
+  position?: number
 }
 
 // ========== 录制管理相关类型 ==========

@@ -1,10 +1,10 @@
-import { HistoryIcon, ListVideoIcon, PlusIcon, PlayIcon, SquareIcon, Trash2Icon, Loader2Icon, PencilIcon, BarChart3Icon } from 'lucide-react'
-import React, { useEffect } from 'react'
+import { HistoryIcon, ListVideoIcon, PlusIcon, PlayIcon, SquareIcon, Trash2Icon, Loader2Icon, PencilIcon, BarChart3Icon, ExternalLinkIcon } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Title } from '@/components/common/Title'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useToast } from '@/hooks/useToast'
 import { useMonitorActions, useMonitorEvents, useMonitorStore, useSyncTargets } from '@/hooks/useMonitor'
 
@@ -19,24 +19,39 @@ const platformLabels: Record<MonitorPlatform, string> = {
   xiaohongshu: '小红书',
 }
 
-const LiveMonitorCard = React.memo(({ target }: { target: LiveMonitorTarget }) => {
-  const status = useMonitorStore(s => s.statuses[target.id])
-  const isMonitoring = useMonitorStore(s => s.monitoringIds.includes(target.id))
+function formatNumber(n: number | undefined | null): string {
+  if (n == null) return '-'
+  if (n >= 10000) return (n / 10000).toFixed(1) + '万'
+  return n.toLocaleString()
+}
+
+export default function MonitorPage() {
+  const targets = useMonitorStore(s => s.targets)
+  const monitoringIds = useMonitorStore(s => s.monitoringIds)
+  const statuses = useMonitorStore(s => s.statuses)
+  const synced = useMonitorStore(s => s.synced)
   const navigate = useNavigate()
+  const { loadHistory } = useMonitorEvents()
+  const { doSync } = useSyncTargets()
   const { handleStartMonitor, handleStopMonitor, handleRemoveTarget } = useMonitorActions()
   const { toast } = useToast()
-  const [loading, setLoading] = React.useState(false)
+  const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({})
 
-  const isLiving = status?.type === 'live_start' && status.data?.isLiving
-  const isError = status?.type === 'error'
+  useEffect(() => {
+    loadHistory()
+    doSync()
+  }, [])
 
-  const onToggleMonitor = async () => {
-    if (isMonitoring) {
-      await handleStopMonitor(target.id)
+  const liveCount = Object.values(statuses).filter(st => st?.type === 'live_start' && st.data?.isLiving).length
+  const monitoringCount = monitoringIds.length
+
+  const onToggleMonitor = async (targetId: string) => {
+    if (monitoringIds.includes(targetId)) {
+      await handleStopMonitor(targetId)
     } else {
-      setLoading(true)
-      const result = await handleStartMonitor(target.id)
-      setLoading(false)
+      setLoadingMap(prev => ({ ...prev, [targetId]: true }))
+      const result = await handleStartMonitor(targetId)
+      setLoadingMap(prev => ({ ...prev, [targetId]: false }))
       if (result && !result.ok && result.error) {
         toast.error(result.error)
       }
@@ -44,90 +59,11 @@ const LiveMonitorCard = React.memo(({ target }: { target: LiveMonitorTarget }) =
   }
 
   return (
-    <Card className={isLiving ? 'border-green-500/50' : ''}>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className={`w-2.5 h-2.5 rounded-full ${isLiving ? 'bg-green-500 animate-pulse' : 'bg-gray-300'}`} />
-            <CardTitle className="text-base">{target.alias || target.hostName}</CardTitle>
-            {isMonitoring && (
-              <Badge variant="outline" className="text-xs text-blue-500 border-blue-500/50">
-                监控中
-              </Badge>
-            )}
-          </div>
-          <Badge variant={isLiving ? 'default' : 'secondary'}>
-            {platformLabels[target.platform]}
-          </Badge>
-        </div>
-        <CardDescription className="text-xs truncate">{target.url}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {isLiving && status?.data && (
-          <div className="space-y-1 mb-3 text-sm text-muted-foreground">
-            <div className="truncate">标题: {status.data.title || status.data.roomName}</div>
-            {status.data.viewerCount !== undefined && (
-              <div>观看: {status.data.viewerCount.toLocaleString()}</div>
-            )}
-            {status.data.startTime && (
-              <div>开播: {new Date(status.data.startTime).toLocaleTimeString()}</div>
-            )}
-          </div>
-        )}
-        {isError && (
-          <div className="mb-3 text-sm text-red-500">
-            {status?.error || '检测出错'}
-          </div>
-        )}
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onToggleMonitor}
-            disabled={loading}
-          >
-            {loading ? (
-              <Loader2Icon className="mr-1 h-3.5 w-3.5 animate-spin" />
-            ) : isMonitoring ? (
-              <SquareIcon className="mr-1 h-3.5 w-3.5" />
-            ) : (
-              <PlayIcon className="mr-1 h-3.5 w-3.5" />
-            )}
-            {isMonitoring ? '停止监控' : '开始监控'}
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/monitor/edit/${target.id}`)}>
-            <PencilIcon className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => handleRemoveTarget(target.id)}>
-            <Trash2Icon className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  )
-})
-
-export default function MonitorPage() {
-  const targets = useMonitorStore(s => s.targets)
-  const synced = useMonitorStore(s => s.synced)
-  const navigate = useNavigate()
-  const { loadHistory } = useMonitorEvents()
-  const { doSync } = useSyncTargets()
-
-  useEffect(() => {
-    loadHistory()
-    doSync()
-  }, [])
-
-  const liveCount = useMonitorStore(s =>
-    Object.values(s.statuses).filter(st => st?.type === 'live_start' && st.data?.isLiving).length,
-  )
-  const monitoringCount = useMonitorStore(s => s.monitoringIds.length)
-
-  return (
     <div className="container py-8 space-y-6">
       <div className="flex items-center justify-between">
-        <Title title="开播监控" description="监控主播的直播状态" />
+        <div>
+          <Title title="开播监控" description="监控主播的直播状态" />
+        </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => navigate('/monitor/data')}>
             <BarChart3Icon className="mr-1.5 h-4 w-4" />
@@ -144,7 +80,7 @@ export default function MonitorPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-4 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground">监控总数</CardTitle>
@@ -169,6 +105,16 @@ export default function MonitorPage() {
             <div className="text-2xl font-bold text-blue-500">{monitoringCount}</div>
           </CardContent>
         </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-muted-foreground">总观看</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold tabular-nums">
+              {formatNumber(Object.values(statuses).reduce((sum, s) => sum + (s?.data?.viewerCount || 0), 0))}
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {!synced && targets.length > 0 ? (
@@ -190,10 +136,141 @@ export default function MonitorPage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {targets.map(target => (
-            <LiveMonitorCard key={target.id} target={target} />
-          ))}
+        <div className="rounded-lg border bg-card">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b text-xs text-muted-foreground">
+                <th className="text-left py-3 px-4 font-medium">状态</th>
+                <th className="text-left py-3 px-4 font-medium">主播</th>
+                <th className="text-left py-3 px-4 font-medium">平台</th>
+                <th className="text-left py-3 px-4 font-medium">直播间标题</th>
+                <th className="text-center py-3 px-4 font-medium">观看</th>
+                <th className="text-center py-3 px-4 font-medium">点赞</th>
+                <th className="text-center py-3 px-4 font-medium">开播时间</th>
+                <th className="text-right py-3 px-4 font-medium">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {targets.map(target => {
+                const status = statuses[target.id]
+                const isLiving = status?.type === 'live_start' && status.data?.isLiving
+                const isMonitoring = monitoringIds.includes(target.id)
+                const isLoading = loadingMap[target.id]
+                const isError = status?.type === 'error'
+
+                return (
+                  <tr
+                    key={target.id}
+                    className={`border-b last:border-0 hover:bg-muted/50 transition-colors ${isLiving ? 'bg-green-500/5' : ''}`}
+                  >
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2">
+                        <div className={`w-2 h-2 rounded-full flex-shrink-0 ${isLiving ? 'bg-green-500 animate-pulse' : isMonitoring ? 'bg-blue-400' : 'bg-gray-300'}`} />
+                        {isLiving && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 text-green-500 border-green-500/50">
+                            LIVE
+                          </Badge>
+                        )}
+                        {isMonitoring && !isLiving && (
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 text-blue-500 border-blue-500/50">
+                            监控
+                          </Badge>
+                        )}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2">
+                        <button
+                          className="font-medium text-sm hover:text-primary hover:underline transition-colors cursor-pointer text-left"
+                          onClick={() => navigate(`/monitor/data`)}
+                        >
+                          {target.alias || target.hostName || '未知'}
+                        </button>
+                        <a
+                          href={target.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-muted-foreground hover:text-foreground transition-colors"
+                          onClick={e => e.stopPropagation()}
+                        >
+                          <ExternalLinkIcon className="h-3 w-3" />
+                        </a>
+                      </div>
+                      <div className="text-[10px] text-muted-foreground mt-0.5 truncate max-w-[180px]">{target.url}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-5">
+                        {platformLabels[target.platform]}
+                      </Badge>
+                    </td>
+                    <td className="py-3 px-4 max-w-[200px]">
+                      <span className="text-xs truncate block">
+                        {isLiving ? (status?.data?.title || status?.data?.roomName || '-') : '-'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <span className="text-xs tabular-nums">{isLiving ? formatNumber(status?.data?.viewerCount) : '-'}</span>
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <span className="text-xs tabular-nums">{isLiving ? formatNumber(status?.data?.likeCount) : '-'}</span>
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <span className="text-xs text-muted-foreground">
+                        {isLiving && status?.data?.startTime
+                          ? new Date(status.data.startTime).toLocaleTimeString()
+                          : '-'}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2"
+                          onClick={() => onToggleMonitor(target.id)}
+                          disabled={isLoading}
+                        >
+                          {isLoading ? (
+                            <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+                          ) : isMonitoring ? (
+                            <SquareIcon className="h-3.5 w-3.5 text-orange-500" />
+                          ) : (
+                            <PlayIcon className="h-3.5 w-3.5 text-green-500" />
+                          )}
+                        </Button>
+                        {isLiving && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2"
+                            onClick={() => navigate('/monitor/data')}
+                          >
+                            <BarChart3Icon className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2"
+                          onClick={() => navigate(`/monitor/edit/${target.id}`)}
+                        >
+                          <PencilIcon className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2"
+                          onClick={() => handleRemoveTarget(target.id)}
+                        >
+                          <Trash2Icon className="h-3.5 w-3.5 text-red-500" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

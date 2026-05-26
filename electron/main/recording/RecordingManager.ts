@@ -24,6 +24,34 @@ export class RecordingManager {
   private config: RecordingConfig = { ...DEFAULT_CONFIG }
   private broadcastInterval: ReturnType<typeof setInterval> | null = null
 
+  constructor() {
+    this.loadPersistedData()
+  }
+
+  private get dataFilePath(): string {
+    return path.join(process.cwd(), 'recording-data.json')
+  }
+
+  private loadPersistedData(): void {
+    try {
+      if (fs.existsSync(this.dataFilePath)) {
+        const raw = JSON.parse(fs.readFileSync(this.dataFilePath, 'utf-8'))
+        if (Array.isArray(raw.files)) this.files = raw.files
+        logger.info(`加载录制数据: ${this.files.length} 个文件记录`)
+      }
+    } catch (err) {
+      logger.warn('加载录制数据失败', err)
+    }
+  }
+
+  private savePersistedData(): void {
+    try {
+      fs.writeFileSync(this.dataFilePath, JSON.stringify({ files: this.files }, null, 2))
+    } catch (err) {
+      logger.error('保存录制数据失败', err)
+    }
+  }
+
   private loadConfig(): void {
     try {
       const configPath = path.join(process.cwd(), 'recording-config.json')
@@ -115,6 +143,7 @@ export class RecordingManager {
         format: session.format,
       })
       this.trimFiles()
+      this.savePersistedData()
     }
 
     this.sessions.delete(targetId)
@@ -145,6 +174,7 @@ export class RecordingManager {
       logger.warn(`删除文件失败: ${file.filePath}`, err)
     }
     this.files.splice(idx, 1)
+    this.savePersistedData()
   }
 
   openFolder(): void {
