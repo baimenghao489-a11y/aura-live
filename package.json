@@ -13,7 +13,7 @@
     }
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "chcp 65001 > nul && vite",
     "build": "tsc && vite build && electron-builder --publish never",
     "preview": "vite preview",
     "pretest": "vite build --mode=test",
@@ -24,10 +24,13 @@
     "slow-server": "node ./scripts/slow-server.js"
   },
   "dependencies": {
+    "axios": "^1.16.1",
+    "axios-cookiejar-support": "^7.0.0",
     "electron-updater": "6.6.2",
     "playwright": "^1.50.0",
     "playwright-extra": "^4.3.6",
-    "puppeteer-extra-plugin-stealth": "^2.11.2"
+    "puppeteer-extra-plugin-stealth": "^2.11.2",
+    "tough-cookie": "^6.0.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.3.10",
@@ -58,6 +61,7 @@
     "@types/react-dom": "19.2.3",
     "@types/semver": "^7.7.0",
     "@types/signale": "^1.4.7",
+    "@types/tough-cookie": "^4.0.5",
     "@types/ws": "^8.18.0",
     "@vitejs/plugin-react": "^5.1.1",
     "@welldone-software/why-did-you-render": "10.0.1",

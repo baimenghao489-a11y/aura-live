@@ -5,7 +5,9 @@ import { setupAutoPopUpIpcHandlers } from './autoPopUp'
 import { setupBrowserIpcHandlers } from './browser'
 import { setupAutoReplyIpcHandlers } from './commentListener'
 import { setupLiveControlIpcHandlers } from './connection'
+import { registerMonitorIPC } from './monitor'
 import { setupPinCommentIpcHandler } from './pinComment'
+import { registerRecordingIPC } from './recording'
 import { setupRedPacketIpcHandlers } from './redPacket'
 import { setupUpdateIpcHandlers } from './update'
 
@@ -19,3 +21,5 @@ setupAppIpcHandlers()
 setupUpdateIpcHandlers()
 setupPinCommentIpcHandler()
 setupRedPacketIpcHandlers()
+registerMonitorIPC()
+registerRecordingIPC()

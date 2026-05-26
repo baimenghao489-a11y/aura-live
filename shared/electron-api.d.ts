@@ -100,6 +100,29 @@ export interface IpcChannels {
   // 一键发红包
   [IPC_CHANNELS.tasks.redPacket.send]: (accountId: string, duration: string) => boolean
 
+  // 直播监控
+  [IPC_CHANNELS.tasks.monitor.addTarget]: (target: LiveMonitorTarget) => { ok: boolean; error?: string }
+  [IPC_CHANNELS.tasks.monitor.removeTarget]: (targetId: string) => void
+  [IPC_CHANNELS.tasks.monitor.updateTarget]: (targetId: string, updates: Partial<LiveMonitorTarget>) => { ok: boolean; error?: string }
+  [IPC_CHANNELS.tasks.monitor.getTargets]: () => { targets: LiveMonitorTarget[]; monitoringIds: string[] }
+  [IPC_CHANNELS.tasks.monitor.startMonitor]: (targetId: string) => { ok: boolean; error?: string }
+  [IPC_CHANNELS.tasks.monitor.stopMonitor]: (targetId: string) => { ok: boolean }
+  [IPC_CHANNELS.tasks.monitor.getStatus]: (targetId: string) => LiveMonitorEvent | null
+  [IPC_CHANNELS.tasks.monitor.getHistory]: (targetId?: string) => MonitorHistoryRecord[]
+  [IPC_CHANNELS.tasks.monitor.getRoomData]: (targetId?: string) => LiveRoomData[]
+  [IPC_CHANNELS.tasks.monitor.monitorEvent]: (event: LiveMonitorEvent) => void
+
+  // 直播录制
+  [IPC_CHANNELS.tasks.recording.start]: (targetId: string, streamUrl: string, hostName?: string, platform?: MonitorPlatform) => Promise<boolean>
+  [IPC_CHANNELS.tasks.recording.stop]: (targetId: string) => void
+  [IPC_CHANNELS.tasks.recording.getTasks]: () => RecordingTask[]
+  [IPC_CHANNELS.tasks.recording.getFiles]: () => RecordingFile[]
+  [IPC_CHANNELS.tasks.recording.getConfig]: () => RecordingConfig
+  [IPC_CHANNELS.tasks.recording.updateConfig]: (config: Partial<RecordingConfig>) => void
+  [IPC_CHANNELS.tasks.recording.openFolder]: () => void
+  [IPC_CHANNELS.tasks.recording.deleteFile]: (fileId: string) => void
+  [IPC_CHANNELS.tasks.recording.taskStatus]: (task: RecordingTask) => void
+
   // Updater
   [IPC_CHANNELS.updater.checkUpdate]: () => Promise<
     { latestVersion: string; currentVersion: string; releaseNote?: string } | undefined

@@ -43,3 +43,7 @@ coverage/
 
 .trae
 .claude
+
+# Runtime generated
+Videos/
+recording-config.json

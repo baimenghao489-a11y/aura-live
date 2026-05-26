@@ -44,6 +44,31 @@ export const IPC_CHANNELS = {
     redPacket: {
       send: 'tasks:redPacket:send',
     },
+    // 直播监控
+    monitor: {
+      addTarget: 'tasks:monitor:addTarget',
+      removeTarget: 'tasks:monitor:removeTarget',
+      updateTarget: 'tasks:monitor:updateTarget',
+      getTargets: 'tasks:monitor:getTargets',
+      startMonitor: 'tasks:monitor:startMonitor',
+      stopMonitor: 'tasks:monitor:stopMonitor',
+      getStatus: 'tasks:monitor:getStatus',
+      getHistory: 'tasks:monitor:getHistory',
+      getRoomData: 'tasks:monitor:getRoomData',
+      monitorEvent: 'tasks:monitor:monitorEvent',
+    },
+    // 直播录制
+    recording: {
+      start: 'tasks:recording:start',
+      stop: 'tasks:recording:stop',
+      getTasks: 'tasks:recording:getTasks',
+      getFiles: 'tasks:recording:getFiles',
+      getConfig: 'tasks:recording:getConfig',
+      updateConfig: 'tasks:recording:updateConfig',
+      openFolder: 'tasks:recording:openFolder',
+      deleteFile: 'tasks:recording:deleteFile',
+      taskStatus: 'tasks:recording:taskStatus',
+    },
   },
   config: {
     save: 'config:save',

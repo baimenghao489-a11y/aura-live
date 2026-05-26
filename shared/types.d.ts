@@ -196,3 +196,134 @@ declare type LiveMessage =
   | DouyinLiveMessage
   | XiaohongshuCommentLiveMessage
   | TaobaoCommentLiveMessage
+
+// ========== 直播监控相关类型 ==========
+
+declare type MonitorPlatform =
+  | 'douyin'
+  | 'kuaishou'
+  | 'wxchannel'
+  | 'taobao'
+  | 'bilibili'
+  | 'huya'
+  | 'douyu'
+  | 'xiaohongshu'
+
+declare interface LiveMonitorTarget {
+  id: string
+  platform: MonitorPlatform
+  url: string
+  hostName: string
+  alias?: string
+  interval?: number
+  enableRecording?: boolean
+  tags?: string[]
+  createdAt: number
+}
+
+declare interface LiveStatusInfo {
+  isLiving: boolean
+  hostName: string
+  roomName: string
+  title?: string
+  viewerCount?: number
+  likeCount?: number
+  startTime?: number
+  coverUrl?: string
+  platform: MonitorPlatform
+  streamUrls?: LiveStreamUrl[]
+}
+
+declare interface LiveStreamUrl {
+  url: string
+  quality: string
+  format: string
+}
+
+declare type LiveMonitorEventType = 'live_start' | 'live_end' | 'error' | 'monitor_started' | 'monitor_stopped' | 'data_snapshot'
+
+declare interface LiveMonitorEvent {
+  type: LiveMonitorEventType
+  targetId: string
+  timestamp: number
+  data?: LiveStatusInfo
+  error?: string
+}
+
+declare interface MonitorHistoryRecord {
+  id: string
+  targetId: string
+  platform: MonitorPlatform
+  hostName: string
+  startTime: number
+  endTime?: number
+  duration?: number
+  recordingFile?: string
+  dataSnapshots?: LiveRoomData[]
+}
+
+declare interface LiveRoomData {
+  targetId: string
+  timestamp: number
+  hostName: string
+  roomName: string
+  title: string
+  platform: MonitorPlatform
+  viewerCount?: number
+  likeCount?: number
+  followerCount?: number
+  giftAmount?: number
+  commentCount?: number
+  orderCount?: number
+  startTime?: number
+  products?: LiveProductData[]
+  streamUrls?: LiveStreamUrl[]
+}
+
+declare interface LiveProductData {
+  id: string
+  name: string
+  price: number
+  sales?: number
+}
+
+// ========== 录制管理相关类型 ==========
+
+declare type RecordingStatus = 'recording' | 'stopped' | 'error'
+
+declare interface RecordingTask {
+  id: string
+  targetId: string
+  platform: MonitorPlatform
+  hostName: string
+  status: RecordingStatus
+  startTime: number
+  duration: number
+  fileSize: number
+  outputPath: string
+  streamUrl: string
+  error?: string
+}
+
+declare interface RecordingFile {
+  id: string
+  fileName: string
+  filePath: string
+  platform: MonitorPlatform
+  hostName: string
+  startTime: number
+  endTime: number
+  duration: number
+  fileSize: number
+  format: string
+  resolution?: string
+}
+
+declare interface RecordingConfig {
+  outputDir: string
+  autoRecord: boolean
+  segmentDuration: number
+  maxRetentionDays: number
+  format: 'flv' | 'mp4' | 'ts'
+  quality: 'best' | 'medium' | 'low'
+}
