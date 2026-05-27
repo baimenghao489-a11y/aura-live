@@ -56,6 +56,7 @@ export const IPC_CHANNELS = {
       getHistory: 'tasks:monitor:getHistory',
       getRoomData: 'tasks:monitor:getRoomData',
       monitorEvent: 'tasks:monitor:monitorEvent',
+      wsEvent: 'tasks:monitor:wsEvent',
     },
     // 直播录制
     recording: {

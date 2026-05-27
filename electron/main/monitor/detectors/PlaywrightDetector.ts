@@ -1,12 +1,18 @@
 import axios from 'axios'
 import { createLogger } from '#/logger'
 import { douyinCookieManager } from '#/monitor/DouyinCookieManager'
+import { DouyinLiveWS } from '#/platforms/douyin/liveWS/DouyinLiveWS'
 import type { ILiveDetector } from '../IDetector'
+import type { WSRoomStats, WSMessageEvent } from '#/platforms/douyin/liveWS/DouyinLiveWS'
+import windowManager from '#/windowManager'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 
 const logger = createLogger('DouyinDetector')
 
 export class DouyinDetector implements ILiveDetector {
   readonly platform: MonitorPlatform = 'douyin'
+  private wsInstances = new Map<string, DouyinLiveWS>()
+  private startTimes = new Map<string, number>()
 
   private baseHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
@@ -28,7 +34,7 @@ export class DouyinDetector implements ILiveDetector {
     logger.debug(`抖音检测 [${webId}]: 开始检测...`)
 
     const headers = this.baseHeaders()
-    const requester = axios.create({ timeout: 15000, headers })
+    const requester = axios.create({ timeout: 8000, headers })
 
     try {
       const res = await requester.get<any>('https://live.douyin.com/webcast/room/web/enter/', {
@@ -107,9 +113,62 @@ export class DouyinDetector implements ILiveDetector {
 
       const totalUserCount = parseInt(roomData?.stats?.total_user_str || '0', 10) || 0
 
+      const startTime = this.startTimes.get(webId) || 0
+
+      if (isLiving) {
+
+        if (!this.wsInstances.has(webId)) {
+          const cookie = douyinCookieManager.getCookie()
+          const roomUser = data.user || {}
+          const uniqueId = String(roomUser.unique_id || roomUser.display_id || '')
+          const roomId = String(roomUser.room_id || roomData?.id_str || '')
+          logger.info(`抖音 [${webId}]: 开始WS连接 roomId=${roomId} uniqueId=${uniqueId}`)
+
+          const ws = new DouyinLiveWS({
+            roomId,
+            uniqueId,
+            roomNum: webId,
+            cookie,
+          })
+
+          ws.on('message', (msg) => {
+            if (msg.type === 'room_stats') {
+              const stats = msg as WSRoomStats
+              if (stats.startTime) {
+                this.startTimes.set(webId, stats.startTime)
+                logger.debug(`抖音 [${webId}]: WS获取到开播时间=${new Date(stats.startTime).toLocaleString()}`)
+              }
+            }
+
+            const evt: WSRealtimeEvent = {
+              targetId: roomId,
+              roomNum: webId,
+              hostName,
+              platform: 'douyin',
+              onlineCount: viewerCount,
+              startTime: this.startTimes.get(webId),
+              messages: [convertWSMessage(msg)],
+            }
+            windowManager.send(IPC_CHANNELS.tasks.monitor.wsEvent, evt)
+          })
+
+          ws.on('error', () => {})
+          ws.connect().catch(() => {})
+          this.wsInstances.set(webId, ws)
+        }
+      } else {
+        const ws = this.wsInstances.get(webId)
+        if (ws) {
+          ws.close()
+          this.wsInstances.delete(webId)
+          this.startTimes.delete(webId)
+        }
+      }
+
       logger.info(
         `抖音 [${webId}]: room_status=${data.room_status}, isLiving=${isLiving}, host=${hostName}, ` +
-        `观看=${viewerCount}, 点赞=${likeCount}, 粉丝=${followerCount}, 流=${streamUrls.length}`
+        `观看=${viewerCount}, 点赞=${likeCount}, 粉丝=${followerCount}, 流=${streamUrls.length}` +
+        `${startTime ? `, 开播=${new Date(startTime).toLocaleString()}` : ''}`
       )
 
       return {
@@ -121,7 +180,7 @@ export class DouyinDetector implements ILiveDetector {
         likeCount,
         followerCount,
         totalUserCount,
-        startTime: isLiving ? Date.now() : undefined,
+        startTime,
         coverUrl,
         userAvatarUrl,
         platform: 'douyin',
@@ -130,7 +189,7 @@ export class DouyinDetector implements ILiveDetector {
         streamUrls: streamUrls.length > 0 ? streamUrls : undefined,
       }
     } catch (err) {
-      logger.error(`抖音 [${webId}] 检测失败:`, err instanceof Error ? err.message : String(err))
+      logger.warn(`抖音 [${webId}] 检测失败:`, err instanceof Error ? err.message : String(err))
       return { isLiving: false, hostName: '', roomName: '', platform: 'douyin' }
     }
   }
@@ -154,6 +213,26 @@ function extractStreamUrls(roomData: any): LiveStreamUrl[] {
   } catch {
   }
   return streamUrls
+}
+
+function convertWSMessage(msg: WSMessageEvent): WSRealtimeMessage {
+  const base = { timestamp: Date.now() }
+  switch (msg.type) {
+    case 'chat':
+      return { ...base, type: 'chat', user: { id: msg.user?.id || '', name: msg.user?.name || '' }, content: msg.content }
+    case 'gift':
+      return { ...base, type: 'gift', user: { id: msg.user?.id || '', name: msg.user?.name || '' }, giftName: msg.giftName, giftCount: msg.giftCount }
+    case 'like':
+      return { ...base, type: 'like', user: { id: msg.user?.id || '', name: msg.user?.name || '' }, count: msg.count }
+    case 'welcome':
+      return { ...base, type: 'welcome', user: { id: msg.user?.id || '', name: msg.user?.name || '' } }
+    case 'follow':
+      return { ...base, type: 'follow', user: { id: msg.user?.id || '', name: msg.user?.name || '' } }
+    case 'room_stats':
+      return { ...base, type: 'system' }
+    default:
+      return { ...base, type: 'system' }
+  }
 }
 
 const detectors = new Map<string, ILiveDetector>()

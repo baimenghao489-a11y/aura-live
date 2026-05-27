@@ -111,6 +111,7 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.monitor.getHistory]: (targetId?: string) => MonitorHistoryRecord[]
   [IPC_CHANNELS.tasks.monitor.getRoomData]: (targetId?: string) => LiveRoomData[]
   [IPC_CHANNELS.tasks.monitor.monitorEvent]: (event: LiveMonitorEvent) => void
+  [IPC_CHANNELS.tasks.monitor.wsEvent]: (event: WSRealtimeEvent) => void
 
   // 直播录制
   [IPC_CHANNELS.tasks.recording.start]: (targetId: string, streamUrl: string, hostName?: string, platform?: MonitorPlatform) => Promise<boolean>

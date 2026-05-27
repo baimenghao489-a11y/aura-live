@@ -82,7 +82,7 @@ export class LiveMonitor {
 
       this.processStatus(status)
     } catch (err) {
-      logger.error(`检测失败 [${this.target.hostName}]:`, err)
+      logger.warn(`检测失败 [${this.target.hostName}]:`, err)
       this.onEvent({
         type: 'error',
         targetId: this.target.id,

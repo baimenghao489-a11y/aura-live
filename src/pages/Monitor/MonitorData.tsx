@@ -21,7 +21,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useRecordingActions, useRecordingStore } from '@/hooks/useRecording'
+import { useIpcListener } from '@/hooks/useIpc'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
+import RealtimePanel from './RealtimePanel'
 
 const platformLabels: Record<MonitorPlatform, string> = {
   douyin: '抖音',
@@ -80,8 +82,9 @@ function StatItem({ icon, label, value, color }: { icon: React.ReactNode; label:
   )
 }
 
-function DataCard({ data, isLive }: { data: LiveRoomData; isLive: boolean }) {
+function DataCard({ data, isLive, wsMessages, wsOnlineCount }: { data: LiveRoomData; isLive: boolean; wsMessages?: WSRealtimeMessage[]; wsOnlineCount?: number }) {
   const [showStreams, setShowStreams] = useState(false)
+  const [showRealtime, setShowRealtime] = useState(false)
   const tasks = useRecordingStore(s => s.tasks)
   const { startRecording, stopRecording } = useRecordingActions()
   const recordingTask = tasks.find(t => t.targetId === data.targetId)
@@ -194,6 +197,15 @@ function DataCard({ data, isLive }: { data: LiveRoomData; isLive: boolean }) {
             </CollapsibleContent>
           </Collapsible>
         )}
+
+        {isLive && (
+          <RealtimePanel
+            open={showRealtime}
+            onOpenChange={setShowRealtime}
+            messages={wsMessages || []}
+            onlineCount={wsOnlineCount || 0}
+          />
+        )}
       </CardContent>
     </Card>
   )
@@ -204,6 +216,24 @@ export default function MonitorDataPage() {
   const { loadTasks } = useRecordingActions()
   const [roomDataList, setRoomDataList] = useState<LiveRoomData[]>([])
   const [loading, setLoading] = useState(false)
+  const [wsDataMap, setWsDataMap] = useState<Record<string, { messages: WSRealtimeMessage[]; onlineCount: number }>>({})
+
+  useIpcListener(IPC_CHANNELS.tasks.monitor.wsEvent, (evt: unknown) => {
+    const e = evt as WSRealtimeEvent
+    if (!e?.targetId) return
+    setWsDataMap(prev => {
+      const existing = prev[e.targetId] || { messages: [], onlineCount: 0 }
+      const newMessages = e.messages?.length ? e.messages : []
+      const allMessages = [...existing.messages, ...newMessages].slice(-100)
+      return {
+        ...prev,
+        [e.targetId]: {
+          messages: allMessages,
+          onlineCount: e.onlineCount || existing.onlineCount,
+        },
+      }
+    })
+  })
 
   const fetchData = async () => {
     setLoading(true)
@@ -295,9 +325,18 @@ export default function MonitorDataPage() {
             <h3 className="text-sm font-medium text-muted-foreground">直播中 ({liveData.length})</h3>
           </div>
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            {liveData.map(d => (
-              <DataCard key={d.targetId} data={d} isLive={true} />
-            ))}
+            {liveData.map(d => {
+              const wsData = wsDataMap[d.roomId || '']
+              return (
+                <DataCard
+                  key={d.targetId}
+                  data={d}
+                  isLive={true}
+                  wsMessages={wsData?.messages}
+                  wsOnlineCount={wsData?.onlineCount}
+                />
+              )
+            })}
           </div>
         </div>
       )}

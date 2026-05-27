@@ -314,6 +314,31 @@ declare interface LiveRoomData {
   subCount?: number
 }
 
+declare interface WSRealtimeEvent {
+  targetId: string
+  roomNum: string
+  hostName: string
+  platform: MonitorPlatform
+  onlineCount: number
+  startTime?: number
+  audienceCount?: number
+  likeCount?: number
+  followCount?: number
+  messages: WSRealtimeMessage[]
+}
+
+declare type WSRealtimeMessageType = 'chat' | 'gift' | 'like' | 'welcome' | 'follow' | 'system'
+
+declare interface WSRealtimeMessage {
+  type: WSRealtimeMessageType
+  user?: { id: string; name: string; avatar?: string }
+  content?: string
+  count?: number
+  giftName?: string
+  giftCount?: number
+  timestamp: number
+}
+
 declare interface LiveProductData {
   id: string
   name: string

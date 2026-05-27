@@ -27,8 +27,10 @@
     "axios": "^1.16.1",
     "axios-cookiejar-support": "^7.0.0",
     "electron-updater": "6.6.2",
+    "pako": "^2.1.0",
     "playwright": "^1.50.0",
     "playwright-extra": "^4.3.6",
+    "protobufjs": "^8.4.2",
     "puppeteer-extra-plugin-stealth": "^2.11.2",
     "tough-cookie": "^6.0.1"
   },
@@ -57,6 +59,7 @@
     "@tailwindcss/postcss": "^4.0.15",
     "@tailwindcss/vite": "^4.1.17",
     "@types/lodash-es": "^4.17.12",
+    "@types/pako": "^2.0.4",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@types/semver": "^7.7.0",
