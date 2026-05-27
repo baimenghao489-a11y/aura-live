@@ -10,6 +10,8 @@ import AddMonitorPage from '@/pages/Monitor/AddMonitor'
 import EditMonitorPage from '@/pages/Monitor/EditMonitor'
 import MonitorHistoryPage from '@/pages/Monitor/MonitorHistory'
 import MonitorDataPage from '@/pages/Monitor/MonitorData'
+import MonitorRoomDetailPage from '@/pages/Monitor/MonitorRoomDetail'
+import MonitorDashboardPage from '@/pages/Monitor/MonitorDashboard'
 import RecordingTasksPage from '@/pages/Record'
 import RecordingFilesPage from '@/pages/Record/RecordingFiles'
 import RecordingSettingsPage from '@/pages/Record/RecordingSettings'
@@ -37,6 +39,8 @@ export const router = createHashRouter([
       { path: '/monitor/edit/:targetId', element: <EditMonitorPage /> },
       { path: '/monitor/history', element: <MonitorHistoryPage /> },
       { path: '/monitor/data', element: <MonitorDataPage /> },
+      { path: '/monitor/data/:targetId', element: <MonitorRoomDetailPage /> },
+      { path: '/monitor/dashboard', element: <MonitorDashboardPage /> },
 
       // 录制管理
       { path: '/record', element: <RecordingTasksPage /> },

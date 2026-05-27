@@ -1,0 +1,230 @@
+import { ArrowLeftIcon, ExternalLinkIcon, EyeIcon, HeartIcon, UsersIcon, ClockIcon, StarIcon, HistoryIcon, PlayIcon, ChevronDownIcon } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { Title } from '@/components/common/Title'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { useIpcListener } from '@/hooks/useIpc'
+import { useMonitorStore } from '@/hooks/useMonitor'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
+import RealtimePanel from './RealtimePanel'
+
+const platformLabels: Record<MonitorPlatform, string> = {
+  douyin: '抖音', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
+  bilibili: 'B站', huya: '虎牙', douyu: '斗鱼', xiaohongshu: '小红书',
+}
+
+function formatNumber(n: number | undefined | null): string {
+  if (n == null) return '-'
+  if (n >= 100000000) return (n / 100000000).toFixed(2) + '亿'
+  if (n >= 10000) return (n / 10000).toFixed(1) + '万'
+  return n.toLocaleString()
+}
+
+function formatDuration(seconds: number): string {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  if (h > 0) return `${h}时${m}分`
+  return `${m}分`
+}
+
+export default function MonitorRoomDetailPage() {
+  const { targetId } = useParams<{ targetId: string }>()
+  const navigate = useNavigate()
+  const targets = useMonitorStore(s => s.targets)
+  const statuses = useMonitorStore(s => s.statuses)
+  const [roomData, setRoomData] = useState<LiveRoomData | null>(null)
+  const [wsMessages, setWsMessages] = useState<WSRealtimeMessage[]>([])
+  const [wsOnlineCount, setWsOnlineCount] = useState(0)
+  const [showRealtime, setShowRealtime] = useState(true)
+
+  const maxLikeCount = useRef(0)
+  const maxFollowerCount = useRef(0)
+  const maxViewerCount = useRef(0)
+
+  const target = targets.find(t => t.id === targetId)
+  const status = targetId ? statuses[targetId] : null
+  const isLive = status?.type === 'live_start' && status.data?.isLiving
+
+  const fetchRoomData = async () => {
+    try {
+      const dataList: LiveRoomData[] = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getRoomData)
+      const found = dataList.find(d => d.targetId === targetId)
+      if (found) {
+        const likeCount = found.likeCount || 0
+        const followerCount = found.followerCount || 0
+        const viewerCount = found.viewerCount || 0
+        if (likeCount > maxLikeCount.current) maxLikeCount.current = likeCount
+        if (followerCount > maxFollowerCount.current) maxFollowerCount.current = followerCount
+        if (viewerCount > maxViewerCount.current) maxViewerCount.current = viewerCount
+        setRoomData(found)
+      }
+    } catch {}
+  }
+
+  useEffect(() => {
+    fetchRoomData()
+    const interval = setInterval(fetchRoomData, 10000)
+    return () => clearInterval(interval)
+  }, [targetId])
+
+  useIpcListener(IPC_CHANNELS.tasks.monitor.wsEvent, (evt: unknown) => {
+    const e = evt as WSRealtimeEvent
+    if (!e?.targetId) return
+    setWsMessages(prev => [...prev, ...(e.messages || [])].slice(-200))
+    if (e.onlineCount) setWsOnlineCount(e.onlineCount)
+  })
+
+  const baseInfo = roomData || status?.data || target
+  const hostName = (baseInfo as any)?.hostName || target?.alias || target?.hostName || '未知主播'
+  const platform: MonitorPlatform = (baseInfo as any)?.platform || target?.platform || 'douyin'
+  const rawViewer = (baseInfo as any)?.viewerCount || 0
+  const rawLike = (baseInfo as any)?.likeCount || 0
+  const rawFollower = (baseInfo as any)?.followerCount || 0
+  const startTime = (baseInfo as any)?.startTime
+  const title = (baseInfo as any)?.title || (baseInfo as any)?.roomName || ''
+  const avatarUrl = (baseInfo as any)?.userAvatarUrl
+  const streamUrls: LiveStreamUrl[] = (baseInfo as any)?.streamUrls || []
+
+  const viewerCount = maxViewerCount.current > rawViewer ? maxViewerCount.current : rawViewer
+  const likeCount = maxLikeCount.current > rawLike ? maxLikeCount.current : rawLike
+  const followerCount = maxFollowerCount.current > rawFollower ? maxFollowerCount.current : rawFollower
+
+  const leftPanel = (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        {avatarUrl ? (
+          <img src={avatarUrl} alt="" className="w-14 h-14 rounded-full ring-2 ring-border object-cover"
+            onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
+          />
+        ) : (
+          <div className="w-14 h-14 rounded-full bg-muted ring-2 ring-border flex items-center justify-center">
+            <UsersIcon className="h-7 w-7 text-muted-foreground" />
+          </div>
+        )}
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-lg font-semibold truncate">{hostName}</span>
+            {isLive && (
+              <Badge variant="outline" className="text-green-500 border-green-500/50 text-[10px] px-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1 inline-block animate-pulse" />
+                LIVE
+              </Badge>
+            )}
+            <Badge variant="secondary" className="text-[10px] px-1.5">{platformLabels[platform]}</Badge>
+          </div>
+          {title && <p className="text-sm text-muted-foreground mt-0.5 line-clamp-2">{title}</p>}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-lg bg-muted/30 p-3 text-center">
+          <EyeIcon className="h-4 w-4 mx-auto mb-1 text-blue-500" />
+          <div className="text-xl font-bold tabular-nums leading-none">{formatNumber(viewerCount)}</div>
+          <div className="text-[10px] text-muted-foreground mt-1">当前观看</div>
+        </div>
+        <div className="rounded-lg bg-muted/30 p-3 text-center">
+          <HeartIcon className="h-4 w-4 mx-auto mb-1 text-red-500" />
+          <div className="text-xl font-bold tabular-nums leading-none">{formatNumber(likeCount)}</div>
+          <div className="text-[10px] text-muted-foreground mt-1">累计点赞</div>
+        </div>
+        <div className="rounded-lg bg-muted/30 p-3 text-center">
+          <UsersIcon className="h-4 w-4 mx-auto mb-1 text-purple-500" />
+          <div className="text-xl font-bold tabular-nums leading-none">{formatNumber(followerCount)}</div>
+          <div className="text-[10px] text-muted-foreground mt-1">粉丝数</div>
+        </div>
+        <div className="rounded-lg bg-muted/30 p-3 text-center">
+          <ClockIcon className="h-4 w-4 mx-auto mb-1 text-amber-500" />
+          <div className="text-xl font-bold tabular-nums leading-none">
+            {startTime ? formatDuration(Math.floor((Date.now() - startTime) / 1000)) : '-'}
+          </div>
+          <div className="text-[10px] text-muted-foreground mt-1">
+            {startTime ? new Date(startTime).toLocaleTimeString() : '开播时间'}
+          </div>
+        </div>
+      </div>
+
+      {streamUrls.length > 0 && (
+        <Collapsible>
+          <CollapsibleTrigger className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors w-full py-1">
+            <PlayIcon className="h-3.5 w-3.5 flex-shrink-0" />
+            <span>推流地址（{streamUrls.length}）</span>
+            <ChevronDownIcon className="h-3 w-3 ml-auto" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-2 space-y-1">
+            {streamUrls.map((s, i) => (
+              <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground font-mono bg-muted/20 rounded px-2 py-1">
+                <Badge variant="outline" className="text-[10px] px-1 py-0 h-4 flex-shrink-0">{s.quality}</Badge>
+                <span className="truncate">{s.url}</span>
+              </div>
+            ))}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+    </div>
+  )
+
+  return (
+    <div className="container py-8 space-y-6 max-w-6xl">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="icon" onClick={() => navigate('/monitor/data')}>
+            <ArrowLeftIcon className="h-5 w-5" />
+          </Button>
+          <Title title={hostName} description="直播间详细数据" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline" size="sm"
+            onClick={() => navigate(`/monitor/history?targetId=${targetId}`)}
+          >
+            <HistoryIcon className="mr-1.5 h-4 w-4" />
+            历史记录
+          </Button>
+          {target?.url && (
+            <Button variant="ghost" size="sm" asChild>
+              <a href={target.url} target="_blank" rel="noreferrer">
+                <ExternalLinkIcon className="h-4 w-4" />
+              </a>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {isLive ? (
+        <div className="flex gap-6">
+          <div className="w-[340px] flex-shrink-0 space-y-4">
+            <Card className="border-green-500/50">
+              <CardContent className="pt-5">
+                {leftPanel}
+              </CardContent>
+            </Card>
+          </div>
+          <div className="flex-1 min-w-0">
+            <Card className="h-full border-green-500/30">
+              <CardContent className="pt-5 flex flex-col h-full">
+                <div className="flex-1">
+                  <RealtimePanel
+                    open={showRealtime}
+                    onOpenChange={setShowRealtime}
+                    messages={wsMessages}
+                    onlineCount={wsOnlineCount}
+                    fixedHeight
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="pt-6">
+            {leftPanel}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}

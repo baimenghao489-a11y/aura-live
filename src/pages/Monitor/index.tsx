@@ -1,5 +1,5 @@
-import { HistoryIcon, ListVideoIcon, PlusIcon, PlayIcon, SquareIcon, Trash2Icon, Loader2Icon, PencilIcon, BarChart3Icon, ExternalLinkIcon } from 'lucide-react'
-import React, { useEffect, useState } from 'react'
+import { HistoryIcon, ListVideoIcon, PlusIcon, PlayIcon, SquareIcon, Trash2Icon, Loader2Icon, PencilIcon, BarChart3Icon, ExternalLinkIcon, MonitorIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Title } from '@/components/common/Title'
 import { Badge } from '@/components/ui/badge'
@@ -36,6 +36,15 @@ export default function MonitorPage() {
   const { handleStartMonitor, handleStopMonitor, handleRemoveTarget } = useMonitorActions()
   const { toast } = useToast()
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({})
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 15
+
+  const paginatedTargets = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return targets.slice(start, start + PAGE_SIZE)
+  }, [targets, page])
+
+  const totalPages = Math.max(1, Math.ceil(targets.length / PAGE_SIZE))
 
   useEffect(() => {
     loadHistory()
@@ -65,6 +74,10 @@ export default function MonitorPage() {
           <Title title="开播监控" description="监控主播的直播状态" />
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate('/monitor/dashboard')}>
+            <MonitorIcon className="mr-1.5 h-4 w-4" />
+            大屏展示
+          </Button>
           <Button variant="outline" size="sm" onClick={() => navigate('/monitor/data')}>
             <BarChart3Icon className="mr-1.5 h-4 w-4" />
             直播间数据
@@ -151,7 +164,7 @@ export default function MonitorPage() {
               </tr>
             </thead>
             <tbody>
-              {targets.map(target => {
+              {paginatedTargets.map(target => {
                 const status = statuses[target.id]
                 const isLiving = status?.type === 'live_start' && status.data?.isLiving
                 const isMonitoring = monitoringIds.includes(target.id)
@@ -182,7 +195,7 @@ export default function MonitorPage() {
                       <div className="flex items-center gap-2">
                         <button
                           className="font-medium text-sm hover:text-primary hover:underline transition-colors cursor-pointer text-left"
-                          onClick={() => navigate(`/monitor/data`)}
+                          onClick={() => navigate(`/monitor/data/${target.id}`)}
                         >
                           {target.alias || target.hostName || '未知'}
                         </button>
@@ -243,11 +256,20 @@ export default function MonitorPage() {
                             variant="ghost"
                             size="sm"
                             className="h-7 px-2"
-                            onClick={() => navigate('/monitor/data')}
+                            onClick={() => navigate(`/monitor/data/${target.id}`)}
                           >
                             <BarChart3Icon className="h-3.5 w-3.5" />
                           </Button>
                         )}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2"
+                          onClick={() => navigate(`/monitor/history?targetId=${target.id}`)}
+                          title="查看该主播的历史记录"
+                        >
+                          <HistoryIcon className="h-3.5 w-3.5" />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -271,6 +293,51 @@ export default function MonitorPage() {
               })}
             </tbody>
           </table>
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t bg-muted/20">
+              <span className="text-xs text-muted-foreground">
+                共 {targets.length} 条，第 {page}/{totalPages} 页
+              </span>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2"
+                  disabled={page <= 1}
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                >
+                  <ChevronLeftIcon className="h-3.5 w-3.5" />
+                </Button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter(p => p === 1 || p === totalPages || Math.abs(p - page) <= 1)
+                  .map((p, idx, arr) => {
+                    const showEllipsis = idx > 0 && p - arr[idx - 1] > 1
+                    return (
+                      <React.Fragment key={p}>
+                        {showEllipsis && <span className="text-xs text-muted-foreground px-1">…</span>}
+                        <Button
+                          variant={p === page ? 'default' : 'outline'}
+                          size="sm"
+                          className="h-7 w-7 p-0 text-xs"
+                          onClick={() => setPage(p)}
+                        >
+                          {p}
+                        </Button>
+                      </React.Fragment>
+                    )
+                  })}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                >
+                  <ChevronRightIcon className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
