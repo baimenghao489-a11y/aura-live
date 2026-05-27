@@ -205,34 +205,44 @@ export function useSyncTargets() {
   const setMonitoring = useMonitorStore(s => s.setMonitoring)
   const setStatus = useMonitorStore(s => s.setStatus)
 
+  const pollStatus = async (targetId: string, maxAttempts = 8) => {
+    for (let i = 0; i < maxAttempts; i++) {
+      await new Promise(r => setTimeout(r, 1500))
+      try {
+        const status = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getStatus, targetId)
+        if (status?.data?.isLiving) {
+          setStatus(targetId, status)
+          return
+        }
+      } catch {}
+    }
+  }
+
   const doSync = async () => {
     if (synced) return
 
     try {
       const result = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getTargets)
-      if (result?.targets?.length) {
-        for (const target of targets) {
-          const exists = result.targets.some((t: LiveMonitorTarget) => t.id === target.id)
-          if (!exists) {
-            const addResult = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.addTarget, target)
-            if (addResult?.ok) {
-              setMonitoring(target.id, true)
-            }
-          } else if (result.monitoringIds?.includes(target.id)) {
-            setMonitoring(target.id, true)
-            const status = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getStatus, target.id)
-            if (status) {
-              setStatus(target.id, status)
-            }
-          }
-        }
-      } else {
-        for (const target of targets) {
+      for (const target of targets) {
+        const exists = result?.targets?.some((t: LiveMonitorTarget) => t.id === target.id)
+
+        if (!exists) {
           const addResult = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.addTarget, target)
           if (addResult?.ok) {
             setMonitoring(target.id, true)
           }
+        } else {
+          if (!result.monitoringIds?.includes(target.id)) {
+            await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.startMonitor, target.id)
+          }
+          setMonitoring(target.id, true)
+          const status = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getStatus, target.id)
+          if (status?.data?.isLiving) {
+            setStatus(target.id, status)
+          }
         }
+
+        pollStatus(target.id)
       }
     } catch (err) {
       console.warn('同步监控目标失败:', err)

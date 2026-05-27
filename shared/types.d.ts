@@ -293,6 +293,7 @@ declare interface LiveRoomData {
   roomName: string
   title: string
   platform: MonitorPlatform
+  isLiving?: boolean
   viewerCount?: number
   likeCount?: number
   followerCount?: number

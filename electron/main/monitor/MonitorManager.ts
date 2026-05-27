@@ -83,6 +83,7 @@ export class MonitorManager {
         roomName: d.roomName,
         title: d.title || d.roomName,
         platform: d.platform,
+        isLiving: true,
         viewerCount: d.viewerCount,
         likeCount: d.likeCount,
         followerCount: d.followerCount,
@@ -103,6 +104,13 @@ export class MonitorManager {
         streamUrls: d.streamUrls,
       }
       this.dataSnapshots.set(event.targetId, snapshot)
+    }
+
+    if (event.type === 'live_end') {
+      const existing = this.dataSnapshots.get(event.targetId)
+      if (existing) {
+        existing.isLiving = false
+      }
     }
   }
 
@@ -192,7 +200,32 @@ export class MonitorManager {
   }
 
   getStatus(targetId: string): LiveMonitorEvent | null {
-    return this.events.get(targetId) || null
+    const event = this.events.get(targetId)
+    if (event) return event
+    const snapshot = this.dataSnapshots.get(targetId)
+    if (snapshot?.isLiving) {
+      return {
+        type: 'live_start',
+        targetId,
+        timestamp: snapshot.timestamp,
+        data: {
+          isLiving: true,
+          hostName: snapshot.hostName,
+          roomName: snapshot.roomName,
+          title: snapshot.title,
+          platform: snapshot.platform,
+          viewerCount: snapshot.viewerCount,
+          likeCount: snapshot.likeCount,
+          followerCount: snapshot.followerCount,
+          startTime: snapshot.startTime,
+          streamUrls: snapshot.streamUrls,
+          roomId: snapshot.roomId,
+          shortId: snapshot.shortId,
+          userAvatarUrl: snapshot.userAvatarUrl,
+        } as LiveStatusInfo,
+      }
+    }
+    return null
   }
 
   getHistory(targetId?: string): MonitorHistoryRecord[] {

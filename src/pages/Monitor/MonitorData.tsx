@@ -20,7 +20,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { useMonitorStore } from '@/hooks/useMonitor'
 import { useRecordingActions, useRecordingStore } from '@/hooks/useRecording'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 
@@ -202,7 +201,6 @@ function DataCard({ data, isLive }: { data: LiveRoomData; isLive: boolean }) {
 
 export default function MonitorDataPage() {
   const navigate = useNavigate()
-  const monitoringIds = useMonitorStore(s => s.monitoringIds)
   const { loadTasks } = useRecordingActions()
   const [roomDataList, setRoomDataList] = useState<LiveRoomData[]>([])
   const [loading, setLoading] = useState(false)
@@ -224,8 +222,8 @@ export default function MonitorDataPage() {
     return () => clearInterval(interval)
   }, [])
 
-  const liveData = roomDataList.filter(d => monitoringIds.includes(d.targetId))
-  const offlineData = roomDataList.filter(d => !monitoringIds.includes(d.targetId))
+  const liveData = roomDataList.filter(d => d.isLiving)
+  const offlineData = roomDataList.filter(d => !d.isLiving)
 
   const totalViewers = roomDataList.reduce((sum, d) => sum + (d.viewerCount || 0), 0)
   const totalLikes = roomDataList.reduce((sum, d) => sum + (d.likeCount || 0), 0)
