@@ -61,11 +61,15 @@ export class MonitorManager {
 
     if (event.type === 'live_end') {
       recordingManager.stopRecording(event.targetId)
+      const lastSnapshot = this.dataSnapshots.get(event.targetId)
+      const target = this.targets.get(event.targetId)
+      const hostName = event.data?.hostName || lastSnapshot?.hostName || target?.alias || target?.hostName || ''
+      const platform = event.data?.platform || lastSnapshot?.platform || target?.platform || 'douyin'
       const record: MonitorHistoryRecord = {
         id: `${event.targetId}_${event.timestamp}`,
         targetId: event.targetId,
-        platform: event.data?.platform || 'douyin',
-        hostName: event.data?.hostName || '',
+        platform,
+        hostName,
         startTime: event.data?.startTime || event.timestamp,
         endTime: event.timestamp,
         duration: event.data?.startTime ? event.timestamp - event.data.startTime : undefined,

@@ -13,6 +13,9 @@ export class DouyinDetector implements ILiveDetector {
   readonly platform: MonitorPlatform = 'douyin'
   private wsInstances = new Map<string, DouyinLiveWS>()
   private startTimes = new Map<string, number>()
+  private followerCountCache = new Map<string, number>()
+  private wsLikeCountCache = new Map<string, number>()
+  private wsAudienceCountCache = new Map<string, number>()
 
   private baseHeaders(): Record<string, string> {
     const headers: Record<string, string> = {
@@ -84,10 +87,13 @@ export class DouyinDetector implements ILiveDetector {
       const roomId = String(roomUser?.room_id || roomData?.id_str || '')
       const shortId = String(roomUser?.short_id || '')
 
-      let followerCount = 0
+      let followerCount = roomUser?.follower_count || 0
       let userAvatarUrl = coverUrl
+      if (followerCount) {
+        this.followerCountCache.set(webId, followerCount)
+      }
 
-      if (secUid) {
+      if (!followerCount && secUid) {
         try {
           const upRes = await requester.get<any>('https://www.douyin.com/aweme/v1/web/user/profile/other/', {
             params: {
@@ -101,19 +107,28 @@ export class DouyinDetector implements ILiveDetector {
           const upUser = upRes.data?.user
           if (upUser) {
             followerCount = upUser.follower_count || 0
+            this.followerCountCache.set(webId, followerCount)
             userAvatarUrl = upUser.avatar_thumb?.url_list?.[0]
               || upUser.avatar_168x168?.url_list?.[0]
               || upUser.avatar_300x300?.url_list?.[0]
               || coverUrl
           }
         } catch (err) {
-          logger.debug(`抖音 [${webId}]: 用户详情获取失败`)
+          logger.debug(`抖音 [${webId}]: 用户详情API获取失败`)
         }
+      }
+      if (!followerCount) {
+        followerCount = this.followerCountCache.get(webId) || 0
       }
 
       const totalUserCount = parseInt(roomData?.stats?.total_user_str || '0', 10) || 0
 
       const startTime = this.startTimes.get(webId) || 0
+      const wsLikeCount = this.wsLikeCountCache.get(webId) || 0
+      const wsAudienceCount = this.wsAudienceCountCache.get(webId) || 0
+
+      const finalLikeCount = wsLikeCount > likeCount ? wsLikeCount : likeCount
+      const finalViewerCount = wsAudienceCount > viewerCount ? wsAudienceCount : viewerCount
 
       if (isLiving) {
 
@@ -138,6 +153,12 @@ export class DouyinDetector implements ILiveDetector {
                 this.startTimes.set(webId, stats.startTime)
                 logger.debug(`抖音 [${webId}]: WS获取到开播时间=${new Date(stats.startTime).toLocaleString()}`)
               }
+              if (stats.likeCount) {
+                this.wsLikeCountCache.set(webId, stats.likeCount)
+              }
+              if (stats.audienceCount) {
+                this.wsAudienceCountCache.set(webId, stats.audienceCount)
+              }
             }
 
             const evt: WSRealtimeEvent = {
@@ -145,9 +166,10 @@ export class DouyinDetector implements ILiveDetector {
               roomNum: webId,
               hostName,
               platform: 'douyin',
-              onlineCount: viewerCount,
+              onlineCount: finalViewerCount,
               startTime: this.startTimes.get(webId),
               messages: [convertWSMessage(msg)],
+              likeCount: finalLikeCount,
             }
             windowManager.send(IPC_CHANNELS.tasks.monitor.wsEvent, evt)
           })
@@ -167,7 +189,7 @@ export class DouyinDetector implements ILiveDetector {
 
       logger.info(
         `抖音 [${webId}]: room_status=${data.room_status}, isLiving=${isLiving}, host=${hostName}, ` +
-        `观看=${viewerCount}, 点赞=${likeCount}, 粉丝=${followerCount}, 流=${streamUrls.length}` +
+        `观看=${finalViewerCount}, 点赞=${finalLikeCount}, 粉丝=${followerCount}, 流=${streamUrls.length}` +
         `${startTime ? `, 开播=${new Date(startTime).toLocaleString()}` : ''}`
       )
 
@@ -176,8 +198,6 @@ export class DouyinDetector implements ILiveDetector {
         hostName,
         roomName: title,
         title,
-        viewerCount,
-        likeCount,
         followerCount,
         totalUserCount,
         startTime,
@@ -187,6 +207,9 @@ export class DouyinDetector implements ILiveDetector {
         roomId,
         shortId,
         streamUrls: streamUrls.length > 0 ? streamUrls : undefined,
+        viewerCount: finalViewerCount,
+        likeCount: finalLikeCount,
+        onlineCount: finalViewerCount,
       }
     } catch (err) {
       logger.warn(`抖音 [${webId}] 检测失败:`, err instanceof Error ? err.message : String(err))

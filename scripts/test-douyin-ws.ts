@@ -69,6 +69,30 @@ function buildPushFrame(logId: number, payloadType: string): Uint8Array {
   return new Uint8Array(parts)
 }
 
+function buildAckFrame(logId: number, internalExt: string): Uint8Array {
+  const parts: number[] = []
+  if (logId > 0) {
+    parts.push(0x10)
+    parts.push(...writeVarint(logId))
+  }
+  const typeBytes = [0x61, 0x63, 0x6B]
+  parts.push(0x3A)
+  parts.push(typeBytes.length)
+  parts.push(...typeBytes)
+  const extBytes: number[] = []
+  for (let i = 0; i < internalExt.length; i++) {
+    extBytes.push(internalExt.charCodeAt(i))
+  }
+  const ackPayload: number[] = []
+  ackPayload.push(0x0A)
+  ackPayload.push(...writeVarint(extBytes.length))
+  ackPayload.push(...extBytes)
+  parts.push(0x42)
+  parts.push(...writeVarint(ackPayload.length))
+  parts.push(...ackPayload)
+  return new Uint8Array(parts)
+}
+
 function generateMsToken(length = 184): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_='
   let result = ''
@@ -459,7 +483,7 @@ async function main() {
       }
 
       if (response?.needAck && response?.internalExt) {
-        ws.send(buildPushFrame(typeof logId === 'number' ? logId : Number(logId || 0), response.internalExt))
+        ws.send(buildAckFrame(typeof logId === 'number' ? logId : Number(logId || 0), response.internalExt))
       }
 
       if (response?.messages?.length > 0) {

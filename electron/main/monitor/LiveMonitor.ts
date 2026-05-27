@@ -96,13 +96,13 @@ export class LiveMonitor {
     const now = Date.now()
 
     if (status.isLiving && !this.prevIsLiving) {
-      this.liveStartTime = now
+      this.liveStartTime = status.startTime || now
       logger.info(`[${status.hostName}] 开播了!`)
       this.onEvent({
         type: 'live_start',
         targetId: this.target.id,
         timestamp: now,
-        data: { ...status, startTime: now },
+        data: { ...status, startTime: status.startTime || now },
       })
     } else if (!status.isLiving && this.prevIsLiving) {
       logger.info(`[${status.hostName}] 下播了`)

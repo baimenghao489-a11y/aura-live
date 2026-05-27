@@ -6,7 +6,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { useIpcListener } from '@/hooks/useIpc'
 import { useMonitorStore } from '@/hooks/useMonitor'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import RealtimePanel from './RealtimePanel'
@@ -43,16 +42,21 @@ export default function MonitorRoomDetailPage() {
   const maxLikeCount = useRef(0)
   const maxFollowerCount = useRef(0)
   const maxViewerCount = useRef(0)
+  const currentRoomId = useRef('')
 
   const target = targets.find(t => t.id === targetId)
   const status = targetId ? statuses[targetId] : null
   const isLive = status?.type === 'live_start' && status.data?.isLiving
+
+  const statusRoomId = (status?.data as any)?.roomId || ''
+  if (statusRoomId && !currentRoomId.current) currentRoomId.current = statusRoomId
 
   const fetchRoomData = async () => {
     try {
       const dataList: LiveRoomData[] = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getRoomData)
       const found = dataList.find(d => d.targetId === targetId)
       if (found) {
+        if (found.roomId) currentRoomId.current = found.roomId
         const likeCount = found.likeCount || 0
         const followerCount = found.followerCount || 0
         const viewerCount = found.viewerCount || 0
@@ -61,21 +65,37 @@ export default function MonitorRoomDetailPage() {
         if (viewerCount > maxViewerCount.current) maxViewerCount.current = viewerCount
         setRoomData(found)
       }
-    } catch {}
+    } catch {} 
   }
 
   useEffect(() => {
+    setWsMessages([])
+    setWsOnlineCount(0)
+    setRoomData(null)
+    currentRoomId.current = ''
+    maxLikeCount.current = 0
+    maxFollowerCount.current = 0
+    maxViewerCount.current = 0
     fetchRoomData()
     const interval = setInterval(fetchRoomData, 10000)
     return () => clearInterval(interval)
   }, [targetId])
 
-  useIpcListener(IPC_CHANNELS.tasks.monitor.wsEvent, (evt: unknown) => {
+  const wsCallbackRef = useRef<((evt: unknown) => void) | null>(null)
+  wsCallbackRef.current = (evt: unknown) => {
     const e = evt as WSRealtimeEvent
-    if (!e?.targetId) return
+    if (!e?.targetId || !currentRoomId.current) return
+    if (e.targetId !== currentRoomId.current) return
     setWsMessages(prev => [...prev, ...(e.messages || [])].slice(-200))
     if (e.onlineCount) setWsOnlineCount(e.onlineCount)
-  })
+  }
+
+  useEffect(() => {
+    const remove = window.ipcRenderer.on(IPC_CHANNELS.tasks.monitor.wsEvent, (...args: unknown[]) => {
+      wsCallbackRef.current?.(args[0])
+    })
+    return () => { remove() }
+  }, [])
 
   const baseInfo = roomData || status?.data || target
   const hostName = (baseInfo as any)?.hostName || target?.alias || target?.hostName || '未知主播'
