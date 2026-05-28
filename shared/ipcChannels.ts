@@ -55,6 +55,7 @@ export const IPC_CHANNELS = {
       getStatus: 'tasks:monitor:getStatus',
       getHistory: 'tasks:monitor:getHistory',
       getRoomData: 'tasks:monitor:getRoomData',
+      updateHistoryTradeStats: 'tasks:monitor:updateHistoryTradeStats',
       monitorEvent: 'tasks:monitor:monitorEvent',
       wsEvent: 'tasks:monitor:wsEvent',
     },

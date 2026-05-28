@@ -9,6 +9,7 @@ import MonitorPage from '@/pages/Monitor'
 import AddMonitorPage from '@/pages/Monitor/AddMonitor'
 import EditMonitorPage from '@/pages/Monitor/EditMonitor'
 import MonitorHistoryPage from '@/pages/Monitor/MonitorHistory'
+import MonitorHistoryDetailPage from '@/pages/Monitor/MonitorHistoryDetail'
 import MonitorDataPage from '@/pages/Monitor/MonitorData'
 import MonitorRoomDetailPage from '@/pages/Monitor/MonitorRoomDetail'
 import MonitorDashboardPage from '@/pages/Monitor/MonitorDashboard'
@@ -38,6 +39,7 @@ export const router = createHashRouter([
       { path: '/monitor/add', element: <AddMonitorPage /> },
       { path: '/monitor/edit/:targetId', element: <EditMonitorPage /> },
       { path: '/monitor/history', element: <MonitorHistoryPage /> },
+      { path: '/monitor/history/:historyId', element: <MonitorHistoryDetailPage /> },
       { path: '/monitor/data', element: <MonitorDataPage /> },
       { path: '/monitor/data/:targetId', element: <MonitorRoomDetailPage /> },
       { path: '/monitor/dashboard', element: <MonitorDashboardPage /> },

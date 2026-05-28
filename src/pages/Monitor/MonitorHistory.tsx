@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ClockIcon, RefreshCwIcon, XIcon } from 'lucide-react'
+import { ArrowLeftIcon, ClockIcon, RefreshCwIcon, XIcon, ChevronRightIcon } from 'lucide-react'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Title } from '@/components/common/Title'
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useMonitorEvents, useMonitorStore } from '@/hooks/useMonitor'
 
 const platformLabels: Record<MonitorPlatform, string> = {
-  douyin: '抖音', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
+  douyin: '抖音', buyin: '巨量百应', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
   bilibili: 'B站', huya: '虎牙', douyu: '斗鱼', xiaohongshu: '小红书',
 }
 
@@ -157,7 +157,7 @@ export default function MonitorHistoryPage() {
       ) : (
         <div className="space-y-3">
           {filteredHistory.map(record => (
-            <Card key={record.id}>
+            <Card key={record.id} className="cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => navigate(`/monitor/history/${record.id}`)}>
               <CardHeader className="py-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -168,9 +168,13 @@ export default function MonitorHistoryPage() {
                     {record.recordingFile && (
                       <Badge variant="outline" className="text-xs text-green-600">已录制</Badge>
                     )}
+                    {record.tradeStats && (
+                      <Badge variant="outline" className="text-xs text-blue-600">含交易数据</Badge>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground">{formatDate(record.startTime)}</span>
+                    <ChevronRightIcon className="h-4 w-4 text-muted-foreground" />
                   </div>
                 </div>
               </CardHeader>
@@ -181,6 +185,12 @@ export default function MonitorHistoryPage() {
                     <>
                       <span>下播: {new Date(record.endTime).toLocaleTimeString()}</span>
                       <span>时长: {formatDuration(record.duration)}</span>
+                    </>
+                  )}
+                  {record.tradeStats && (
+                    <>
+                      <span>订单: {record.tradeStats.totalOrders}</span>
+                      <span>GMV: ¥{record.tradeStats.paidGMV.toFixed(2)}</span>
                     </>
                   )}
                 </div>

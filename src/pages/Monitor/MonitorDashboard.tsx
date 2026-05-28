@@ -10,12 +10,13 @@ import { useMonitorStore } from '@/hooks/useMonitor'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 
 const platformLabels: Record<MonitorPlatform, string> = {
-  douyin: '抖音', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
+  douyin: '抖音', buyin: '巨量百应', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
   bilibili: 'B站', huya: '虎牙', douyu: '斗鱼', xiaohongshu: '小红书',
 }
 
 const platformColors: Record<MonitorPlatform, string> = {
   douyin: 'bg-pink-500/10 text-pink-500 border-pink-500/30',
+  buyin: 'bg-blue-500/10 text-blue-500 border-blue-500/30',
   kuaishou: 'bg-orange-500/10 text-orange-500 border-orange-500/30',
   wxchannel: 'bg-green-500/10 text-green-500 border-green-500/30',
   taobao: 'bg-red-500/10 text-red-500 border-red-500/30',

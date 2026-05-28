@@ -11,7 +11,7 @@ import { IPC_CHANNELS } from 'shared/ipcChannels'
 import RealtimePanel from './RealtimePanel'
 
 const platformLabels: Record<MonitorPlatform, string> = {
-  douyin: '抖音', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
+  douyin: '抖音', buyin: '巨量百应', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
   bilibili: 'B站', huya: '虎牙', douyu: '斗鱼', xiaohongshu: '小红书',
 }
 

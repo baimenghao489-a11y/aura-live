@@ -10,6 +10,7 @@ import { useMonitorActions, useMonitorEvents, useMonitorStore, useSyncTargets } 
 
 const platformLabels: Record<MonitorPlatform, string> = {
   douyin: '抖音',
+  buyin: '巨量百应',
   kuaishou: '快手',
   wxchannel: '视频号',
   taobao: '淘宝',

@@ -239,6 +239,16 @@ export class MonitorManager {
     return [...this.history]
   }
 
+  updateHistoryTradeStats(historyId: string, tradeStats: LiveTradeStats): boolean {
+    const record = this.history.find(h => h.id === historyId)
+    if (!record) {
+      return false
+    }
+    record.tradeStats = tradeStats
+    this.savePersistedHistory()
+    return true
+  }
+
   getRoomData(targetId?: string): LiveRoomData[] {
     if (targetId) {
       const snapshot = this.dataSnapshots.get(targetId)

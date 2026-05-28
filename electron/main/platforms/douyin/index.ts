@@ -106,18 +106,17 @@ export class DouyinPlatform
   }
 
   startCommentListener(onComment: (comment: LiveMessage) => void, source: 'control' | 'compass') {
-    Result.pipe(
-      ensurePage(this.mainPage),
-      Result.map(page => {
-        if (source === 'control') {
-          this.commentListener = new ControlListener(page)
-        } else {
-          this.commentListener = new CompassListener('douyin', page)
-        }
-        return this.commentListener.startCommentListener(onComment, source)
-      }),
-      Result.unwrap(),
-    )
+    const pageResult = ensurePage(this.mainPage)
+    if (Result.isFailure(pageResult)) {
+      throw pageResult.error
+    }
+    const page = pageResult.value
+    if (source === 'control') {
+      this.commentListener = new ControlListener(page)
+    } else {
+      this.commentListener = new CompassListener('douyin', page)
+    }
+    return this.commentListener.startCommentListener(onComment, source)
   }
 
   stopCommentListener(): void {

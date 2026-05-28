@@ -162,6 +162,7 @@ interface LiveOrderMessage {
   order_ts: number
   product_id: string
   product_title: string
+  price?: number
 }
 
 declare type WechatChannelLiveMessage = {
@@ -201,6 +202,7 @@ declare type LiveMessage =
 
 declare type MonitorPlatform =
   | 'douyin'
+  | 'buyin'
   | 'kuaishou'
   | 'wxchannel'
   | 'taobao'
@@ -347,7 +349,38 @@ declare interface LiveProductData {
   coverUrl?: string
   marketPrice?: number
   status?: number
-  position?: number
+}
+
+declare interface ProductSaleStat {
+  productId: string
+  productTitle: string
+  price: number
+  quantity: number
+  amount: number
+  paidQuantity: number
+  paidAmount: number
+}
+
+declare interface LiveTradeStats {
+  totalOrders: number
+  paidOrders: number
+  totalGMV: number
+  paidGMV: number
+  productStats: ProductSaleStat[]
+  orders: LiveOrderMessage[]
+}
+
+declare interface MonitorHistoryRecord {
+  id: string
+  targetId: string
+  platform: MonitorPlatform
+  hostName: string
+  startTime: number
+  endTime?: number
+  duration?: number
+  recordingFile?: string
+  dataSnapshots?: LiveRoomData[]
+  tradeStats?: LiveTradeStats
 }
 
 // ========== 录制管理相关类型 ==========

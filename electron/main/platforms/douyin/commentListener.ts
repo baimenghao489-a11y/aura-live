@@ -91,6 +91,7 @@ interface LiveOrderResponse {
     order_ts: number
     product_id: string
     product_title: string
+    price?: number
   }[]
   msg: string
 }
@@ -100,10 +101,57 @@ export class CompassListener implements ICommentListener {
 
   protected compassPage: Page | undefined
   private handleComment: (comment: DouyinLiveMessage) => void = () => {}
+  private orderBuffer: LiveOrderMessage[] = []
   constructor(
     private platform: 'buyin' | 'douyin',
     protected page: Page,
   ) {}
+
+  getCollectedOrders(): LiveTradeStats {
+    const orders = this.orderBuffer
+    const productMap = new Map<string, ProductSaleStat>()
+    let totalOrders = 0
+    let paidOrders = 0
+    let totalGMV = 0
+    let paidGMV = 0
+
+    for (const order of orders) {
+      const price = (order as any).price || 0
+      const stat = productMap.get(order.product_id) || {
+        productId: order.product_id,
+        productTitle: order.product_title,
+        price,
+        quantity: 0,
+        amount: 0,
+        paidQuantity: 0,
+        paidAmount: 0,
+      }
+      stat.quantity += 1
+      stat.amount += price
+      totalOrders += 1
+      totalGMV += price
+      if (order.order_status === '已付款') {
+        stat.paidQuantity += 1
+        stat.paidAmount += price
+        paidOrders += 1
+        paidGMV += price
+      }
+      productMap.set(order.product_id, stat)
+    }
+
+    return {
+      totalOrders,
+      paidOrders,
+      totalGMV,
+      paidGMV,
+      productStats: Array.from(productMap.values()),
+      orders,
+    }
+  }
+
+  clearCollectedOrders(): void {
+    this.orderBuffer = []
+  }
 
   protected async connectCompass() {
     const getLiveRoomId = () => {
@@ -167,13 +215,17 @@ export class CompassListener implements ICommentListener {
 
   private listenResponse() {
     const handleResponse = async (response: Response) => {
-      const url = response.url()
-      if (url.includes('message?')) {
-        const data: CompassMessageResponse = await response.json()
-        this.handleMessageResponse(data)
-      } else if (url.includes('live_order_stream?')) {
-        const data: LiveOrderResponse = await response.json()
-        this.handleLiveOrderResponse(data)
+      try {
+        const url = response.url()
+        if (url.includes('message?')) {
+          const data: CompassMessageResponse = await response.json()
+          this.handleMessageResponse(data)
+        } else if (url.includes('live_order_stream?')) {
+          const data: LiveOrderResponse = await response.json()
+          this.handleLiveOrderResponse(data)
+        }
+      } catch {
+        // 忽略解析异常，某些 API 响应可能不符合预期格式
       }
     }
 
@@ -181,6 +233,7 @@ export class CompassListener implements ICommentListener {
   }
 
   private handleMessageResponse(data: CompassMessageResponse) {
+    if (!data.data?.messages) return
     for (const messages of Object.values(data.data.messages)) {
       if (!messages) continue
       for (const message of messages) {
@@ -193,7 +246,6 @@ export class CompassListener implements ICommentListener {
   private handleLiveOrderResponse(data: LiveOrderResponse) {
     const messages: LiveOrderMessage[] = data.data.map(item => {
       let order_status: LiveOrderMessage['order_status'] = '未知状态'
-      // TODO: 不确定已下单对应的是多少！
       if (item.order_status <= 1) {
         order_status = '已下单'
       } else if (item.order_status === 3) {
@@ -207,6 +259,7 @@ export class CompassListener implements ICommentListener {
         order_ts: item.order_ts,
         product_id: item.product_id,
         product_title: item.product_title,
+        price: item.price,
       }
     })
     for (const message of messages) {
@@ -214,12 +267,14 @@ export class CompassListener implements ICommentListener {
         ...message,
         time: Date.now(),
       }
+      this.orderBuffer.push(comment)
       this.handleComment(comment)
     }
   }
 
   async startCommentListener(onComment: (comment: DouyinLiveMessage) => void) {
     this.handleComment = onComment
+    this.clearCollectedOrders()
     await this.connectCompass()
     this.listenResponse()
   }

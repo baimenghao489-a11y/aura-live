@@ -110,6 +110,7 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.monitor.getStatus]: (targetId: string) => LiveMonitorEvent | null
   [IPC_CHANNELS.tasks.monitor.getHistory]: (targetId?: string) => MonitorHistoryRecord[]
   [IPC_CHANNELS.tasks.monitor.getRoomData]: (targetId?: string) => LiveRoomData[]
+  [IPC_CHANNELS.tasks.monitor.updateHistoryTradeStats]: (historyId: string, tradeStats: LiveTradeStats) => boolean
   [IPC_CHANNELS.tasks.monitor.monitorEvent]: (event: LiveMonitorEvent) => void
   [IPC_CHANNELS.tasks.monitor.wsEvent]: (event: WSRealtimeEvent) => void
 
