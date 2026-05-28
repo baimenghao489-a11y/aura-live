@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ExternalLinkIcon, EyeIcon, HeartIcon, UsersIcon, ClockIcon, StarIcon, HistoryIcon, PlayIcon, ChevronDownIcon } from 'lucide-react'
+import { ArrowLeftIcon, ExternalLinkIcon, EyeIcon, HeartIcon, UsersIcon, ClockIcon, StarIcon, HistoryIcon, PlayIcon, ChevronDownIcon, TrendingUpIcon } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Title } from '@/components/common/Title'
@@ -38,6 +38,8 @@ export default function MonitorRoomDetailPage() {
   const [wsMessages, setWsMessages] = useState<WSRealtimeMessage[]>([])
   const [wsOnlineCount, setWsOnlineCount] = useState(0)
   const [showRealtime, setShowRealtime] = useState(true)
+  const [compassTraffic, setCompassTraffic] = useState<LiveTrafficStats | null>(null)
+  const [compassConversion, setCompassConversion] = useState<LiveConversionStats | null>(null)
 
   const maxLikeCount = useRef(0)
   const maxFollowerCount = useRef(0)
@@ -93,6 +95,15 @@ export default function MonitorRoomDetailPage() {
   useEffect(() => {
     const remove = window.ipcRenderer.on(IPC_CHANNELS.tasks.monitor.wsEvent, (...args: unknown[]) => {
       wsCallbackRef.current?.(args[0])
+    })
+    return () => { remove() }
+  }, [])
+
+  useEffect(() => {
+    const remove = window.ipcRenderer.on(IPC_CHANNELS.tasks.monitor.compassRealtimeData, (...args: unknown[]) => {
+      const data = args[0] as any
+      if (data?.trafficStats) setCompassTraffic(data.trafficStats)
+      if (data?.conversionStats) setCompassConversion(data.conversionStats)
     })
     return () => { remove() }
   }, [])
@@ -165,6 +176,49 @@ export default function MonitorRoomDetailPage() {
           </div>
         </div>
       </div>
+
+      {(compassTraffic || compassConversion) && (
+        <Collapsible defaultOpen={isLive}>
+          <CollapsibleTrigger className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors w-full py-2 border-t pt-3 mt-1">
+            <TrendingUpIcon className="h-3.5 w-3.5 flex-shrink-0" />
+            <span>罗盘实时数据</span>
+            <ChevronDownIcon className="h-3 w-3 ml-auto" />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="mt-2 space-y-3">
+            {compassConversion && (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-lg bg-blue-500/5 p-2.5 text-center">
+                  <div className="text-[10px] text-muted-foreground">UV 价值</div>
+                  <div className="text-base font-bold">{compassConversion.uvValue.toFixed(2)}</div>
+                </div>
+                <div className="rounded-lg bg-blue-500/5 p-2.5 text-center">
+                  <div className="text-[10px] text-muted-foreground">客单价</div>
+                  <div className="text-base font-bold">{compassConversion.avgOrderPrice > 0 ? `¥${compassConversion.avgOrderPrice.toFixed(2)}` : '-'}</div>
+                </div>
+              </div>
+            )}
+            {compassTraffic && (
+              <div className="space-y-1.5">
+                {[
+                  { label: '推荐', ratio: compassTraffic.feedRatio, color: 'bg-blue-500' },
+                  { label: '广场', ratio: compassTraffic.squareRatio, color: 'bg-purple-500' },
+                  { label: '搜索', ratio: compassTraffic.searchRatio, color: 'bg-orange-500' },
+                  { label: '短视频', ratio: compassTraffic.videoRatio, color: 'bg-green-500' },
+                  { label: '其他', ratio: compassTraffic.otherRatio, color: 'bg-gray-400' },
+                ].map(item => (
+                  <div key={item.label} className="flex items-center gap-2 text-xs">
+                    <span className="w-8 text-muted-foreground text-right">{item.label}</span>
+                    <div className="flex-1 h-2.5 bg-muted rounded-full overflow-hidden">
+                      <div className={`h-full ${item.color} rounded-full`} style={{ width: `${Math.max(item.ratio, 0.5)}%` }} />
+                    </div>
+                    <span className="w-8 text-right font-medium">{item.ratio}%</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
 
       {streamUrls.length > 0 && (
         <Collapsible>

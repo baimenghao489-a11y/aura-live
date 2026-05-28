@@ -1,5 +1,7 @@
 import type { Page, Response } from 'playwright'
 import { sleep } from '#/utils'
+import windowManager from '#/windowManager'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 import type { ICommentListener } from '../IPlatform'
 import { SELECTORS, URLS } from './constant'
 
@@ -109,10 +111,18 @@ export class CompassListener implements ICommentListener {
     conversionStats?: LiveConversionStats
   }) => void) | null = null
   private realtimePushTimer: ReturnType<typeof setInterval> | null = null
+  private monitorTargetId: string = ''
   constructor(
     private platform: 'buyin' | 'douyin',
     protected page: Page,
-  ) {}
+    targetId?: string,
+  ) {
+    if (targetId) this.monitorTargetId = targetId
+  }
+
+  setMonitorTargetId(targetId: string): void {
+    this.monitorTargetId = targetId
+  }
 
   setOnRealtimeData(callback: typeof this.onRealtimeData): void {
     this.onRealtimeData = callback
@@ -354,12 +364,14 @@ export class CompassListener implements ICommentListener {
   private startRealtimePush() {
     this.stopRealtimePush()
     this.realtimePushTimer = setInterval(() => {
-      if (!this.onRealtimeData) return
       const trafficStats = this.getCollectedTraffic()
       const conversionStats = this.getCollectedConversion()
-      if (trafficStats || conversionStats) {
-        this.onRealtimeData({ trafficStats: trafficStats ?? undefined, conversionStats: conversionStats ?? undefined })
+      if (!trafficStats && !conversionStats) return
+      const data = { trafficStats: trafficStats ?? undefined, conversionStats: conversionStats ?? undefined }
+      if (this.onRealtimeData) {
+        this.onRealtimeData(data)
       }
+      windowManager.send(IPC_CHANNELS.tasks.monitor.compassRealtimeData, data)
     }, 10000)
   }
 

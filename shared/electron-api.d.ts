@@ -116,6 +116,11 @@ export interface IpcChannels {
     conversionStats?: LiveConversionStats
     paidTrafficStats?: LivePaidTrafficStats
   }) => boolean
+  [IPC_CHANNELS.tasks.monitor.compassRealtimeData]: (data: {
+    targetId?: string
+    trafficStats?: LiveTrafficStats
+    conversionStats?: LiveConversionStats
+  }) => void
   [IPC_CHANNELS.tasks.monitor.monitorEvent]: (event: LiveMonitorEvent) => void
   [IPC_CHANNELS.tasks.monitor.wsEvent]: (event: WSRealtimeEvent) => void
 

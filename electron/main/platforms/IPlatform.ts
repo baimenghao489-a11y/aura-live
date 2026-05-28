@@ -12,6 +12,10 @@ export interface ICommentListener {
   ): void | Promise<void>
   stopCommentListener(): void
   getCommentListenerPage(): Page
+  setOnRealtimeData?(callback: ((data: {
+    trafficStats?: LiveTrafficStats
+    conversionStats?: LiveConversionStats
+  }) => void) | null): void
 }
 
 export function isCommentListener(platform: IPlatform): platform is IPlatform & ICommentListener {

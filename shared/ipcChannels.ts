@@ -56,6 +56,7 @@ export const IPC_CHANNELS = {
       getHistory: 'tasks:monitor:getHistory',
       getRoomData: 'tasks:monitor:getRoomData',
       updateHistoryLiveStats: 'tasks:monitor:updateHistoryLiveStats',
+      compassRealtimeData: 'tasks:monitor:compassRealtimeData',
       monitorEvent: 'tasks:monitor:monitorEvent',
       wsEvent: 'tasks:monitor:wsEvent',
     },
