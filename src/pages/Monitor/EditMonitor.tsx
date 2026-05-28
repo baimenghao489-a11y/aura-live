@@ -1,7 +1,8 @@
-import { ArrowLeftIcon, Loader2Icon } from 'lucide-react'
+import { ArrowLeftIcon, Loader2Icon, CheckCircle2Icon, AlertCircleIcon, XCircleIcon, InfoIcon } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Title } from '@/components/common/Title'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -121,6 +122,53 @@ export default function EditMonitorPage() {
               onChange={e => setAlias(e.target.value)}
             />
           </div>
+
+          <Card className="border-dashed">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-1.5">
+                <InfoIcon className="h-4 w-4 text-muted-foreground" />
+                数据能力说明
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5 text-sm">
+              <div className="flex items-start gap-2">
+                <CheckCircle2Icon className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
+                <div>
+                  <span className="font-medium">基础监控</span>
+                  <p className="text-xs text-muted-foreground">开播状态、观看人数、点赞数、粉丝数，自动获取</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2">
+                <CheckCircle2Icon className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
+                <div>
+                  <span className="font-medium">实时互动</span>
+                  <p className="text-xs text-muted-foreground">弹幕、礼物、关注、进场提醒，自动获取</p>
+                </div>
+              </div>
+              {platform === 'douyin' ? (
+                <div className="flex items-start gap-2">
+                  <AlertCircleIcon className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
+                  <div>
+                    <span className="font-medium">经营数据</span>
+                    <p className="text-xs text-muted-foreground">
+                      订单、GMV、UV价值、流量来源占比（推荐/广场/搜索/短视频）
+                    </p>
+                    <p className="text-xs text-amber-600 mt-0.5">
+                      ※ 需连接抖店/百应中控台，并在自动回复中开启「电商罗盘」监听
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-start gap-2">
+                  <XCircleIcon className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div>
+                    <span className="text-muted-foreground">经营数据</span>
+                    <p className="text-xs text-muted-foreground">当前平台暂不支持获取订单和流量数据</p>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <div className="flex gap-3 pt-4">
             <Button onClick={handleSave} disabled={saving}>
