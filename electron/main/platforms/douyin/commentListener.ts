@@ -102,10 +102,21 @@ export class CompassListener implements ICommentListener {
   protected compassPage: Page | undefined
   private handleComment: (comment: DouyinLiveMessage) => void = () => {}
   private orderBuffer: LiveOrderMessage[] = []
+  private trafficBuffer: LiveTrafficStats[] = []
+  private conversionBuffer: LiveConversionStats[] = []
+  private onRealtimeData: ((data: {
+    trafficStats?: LiveTrafficStats
+    conversionStats?: LiveConversionStats
+  }) => void) | null = null
+  private realtimePushTimer: ReturnType<typeof setInterval> | null = null
   constructor(
     private platform: 'buyin' | 'douyin',
     protected page: Page,
   ) {}
+
+  setOnRealtimeData(callback: typeof this.onRealtimeData): void {
+    this.onRealtimeData = callback
+  }
 
   getCollectedOrders(): LiveTradeStats {
     const orders = this.orderBuffer
@@ -149,8 +160,23 @@ export class CompassListener implements ICommentListener {
     }
   }
 
+  getCollectedTraffic(): LiveTrafficStats | null {
+    if (this.trafficBuffer.length === 0) return null
+    return this.trafficBuffer[this.trafficBuffer.length - 1]
+  }
+
+  getCollectedConversion(): LiveConversionStats | null {
+    if (this.conversionBuffer.length === 0) return null
+    return this.conversionBuffer[this.conversionBuffer.length - 1]
+  }
+
   clearCollectedOrders(): void {
     this.orderBuffer = []
+  }
+
+  clearCollectedStats(): void {
+    this.trafficBuffer = []
+    this.conversionBuffer = []
   }
 
   protected async connectCompass() {
@@ -223,6 +249,12 @@ export class CompassListener implements ICommentListener {
         } else if (url.includes('live_order_stream?')) {
           const data: LiveOrderResponse = await response.json()
           this.handleLiveOrderResponse(data)
+        } else if (url.includes('screen/realtime/overview')) {
+          const data = await response.json()
+          this.handleOverviewData(data)
+        } else if (url.includes('screen/realtime/traffic')) {
+          const data = await response.json()
+          this.handleTrafficData(data)
         }
       } catch {
         // 忽略解析异常，某些 API 响应可能不符合预期格式
@@ -230,6 +262,38 @@ export class CompassListener implements ICommentListener {
     }
 
     this.compassPage?.on('response', handleResponse)
+  }
+
+  private handleOverviewData(data: any) {
+    const overview = data?.data
+    if (!overview) return
+    const conversion: LiveConversionStats = {
+      uvValue: overview.uv_value ?? 0,
+      fanGMVRatio: overview.fan_gmv_ratio ?? 0,
+      fanBuyerCount: overview.fan_buyer_count ?? 0,
+      avgOrderPrice: overview.avg_order_price ?? 0,
+      orderConversionRate: overview.order_conversion_rate ?? 0,
+    }
+    this.conversionBuffer.push(conversion)
+  }
+
+  private handleTrafficData(data: any) {
+    const traffic = data?.data?.traffic
+    if (!traffic) return
+    const stats: LiveTrafficStats = {
+      totalPV: traffic.pv ?? 0,
+      feedPV: traffic.feed_pv ?? 0,
+      feedRatio: traffic.feed_ratio ?? 0,
+      squarePV: traffic.square_pv ?? 0,
+      squareRatio: traffic.square_ratio ?? 0,
+      searchPV: traffic.search_pv ?? 0,
+      searchRatio: traffic.search_ratio ?? 0,
+      videoPV: traffic.video_pv ?? 0,
+      videoRatio: traffic.video_ratio ?? 0,
+      otherPV: traffic.other_pv ?? 0,
+      otherRatio: traffic.other_ratio ?? 0,
+    }
+    this.trafficBuffer.push(stats)
   }
 
   private handleMessageResponse(data: CompassMessageResponse) {
@@ -275,13 +339,35 @@ export class CompassListener implements ICommentListener {
   async startCommentListener(onComment: (comment: DouyinLiveMessage) => void) {
     this.handleComment = onComment
     this.clearCollectedOrders()
+    this.clearCollectedStats()
     await this.connectCompass()
     this.listenResponse()
+    this.startRealtimePush()
   }
 
   stopCommentListener() {
+    this.stopRealtimePush()
     this.compassPage?.removeAllListeners('response')
     this.compassPage?.close()
+  }
+
+  private startRealtimePush() {
+    this.stopRealtimePush()
+    this.realtimePushTimer = setInterval(() => {
+      if (!this.onRealtimeData) return
+      const trafficStats = this.getCollectedTraffic()
+      const conversionStats = this.getCollectedConversion()
+      if (trafficStats || conversionStats) {
+        this.onRealtimeData({ trafficStats: trafficStats ?? undefined, conversionStats: conversionStats ?? undefined })
+      }
+    }, 10000)
+  }
+
+  private stopRealtimePush() {
+    if (this.realtimePushTimer) {
+      clearInterval(this.realtimePushTimer)
+      this.realtimePushTimer = null
+    }
   }
 
   getCommentListenerPage(): Page {

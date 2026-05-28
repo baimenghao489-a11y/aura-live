@@ -171,6 +171,9 @@ export default function MonitorHistoryPage() {
                     {record.tradeStats && (
                       <Badge variant="outline" className="text-xs text-blue-600">含交易数据</Badge>
                     )}
+                    {record.trafficStats && (
+                      <Badge variant="outline" className="text-xs text-orange-600">含流量数据</Badge>
+                    )}
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-muted-foreground">{formatDate(record.startTime)}</span>
@@ -192,6 +195,9 @@ export default function MonitorHistoryPage() {
                       <span>订单: {record.tradeStats.totalOrders}</span>
                       <span>GMV: ¥{record.tradeStats.paidGMV.toFixed(2)}</span>
                     </>
+                  )}
+                  {record.trafficStats && (
+                    <span>观看: {record.trafficStats.totalPV.toLocaleString()}</span>
                   )}
                 </div>
               </CardContent>

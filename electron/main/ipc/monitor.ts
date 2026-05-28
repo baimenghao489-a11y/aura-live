@@ -47,7 +47,7 @@ export function registerMonitorIPC(): void {
     return monitorManager.getRoomData(targetId)
   })
 
-  typedIpcMainHandle(IPC_CHANNELS.tasks.monitor.updateHistoryTradeStats, (_event, historyId, tradeStats) => {
-    return monitorManager.updateHistoryTradeStats(historyId, tradeStats)
+  typedIpcMainHandle(IPC_CHANNELS.tasks.monitor.updateHistoryLiveStats, (_event, historyId, stats) => {
+    return monitorManager.updateHistoryLiveStats(historyId, stats)
   })
 }

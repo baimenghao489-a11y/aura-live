@@ -276,6 +276,37 @@ declare interface LiveMonitorEvent {
   error?: string
 }
 
+declare interface LiveTrafficStats {
+  totalPV: number
+  feedPV: number
+  feedRatio: number
+  squarePV: number
+  squareRatio: number
+  searchPV: number
+  searchRatio: number
+  videoPV: number
+  videoRatio: number
+  otherPV: number
+  otherRatio: number
+}
+
+declare interface LiveConversionStats {
+  uvValue: number
+  fanGMVRatio: number
+  fanBuyerCount: number
+  avgOrderPrice: number
+  orderConversionRate: number
+}
+
+declare interface LivePaidTrafficStats {
+  paidPV: number
+  paidRatio: number
+  cost: number
+  directGMV: number
+  directROI: number
+  overallROI: number
+}
+
 declare interface MonitorHistoryRecord {
   id: string
   targetId: string
@@ -286,6 +317,10 @@ declare interface MonitorHistoryRecord {
   duration?: number
   recordingFile?: string
   dataSnapshots?: LiveRoomData[]
+  tradeStats?: LiveTradeStats
+  trafficStats?: LiveTrafficStats
+  conversionStats?: LiveConversionStats
+  paidTrafficStats?: LivePaidTrafficStats
 }
 
 declare interface LiveRoomData {
@@ -368,19 +403,6 @@ declare interface LiveTradeStats {
   paidGMV: number
   productStats: ProductSaleStat[]
   orders: LiveOrderMessage[]
-}
-
-declare interface MonitorHistoryRecord {
-  id: string
-  targetId: string
-  platform: MonitorPlatform
-  hostName: string
-  startTime: number
-  endTime?: number
-  duration?: number
-  recordingFile?: string
-  dataSnapshots?: LiveRoomData[]
-  tradeStats?: LiveTradeStats
 }
 
 // ========== 录制管理相关类型 ==========

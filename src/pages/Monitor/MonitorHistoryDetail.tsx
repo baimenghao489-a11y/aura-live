@@ -180,6 +180,87 @@ export default function MonitorHistoryDetailPage() {
         </CardContent>
       </Card>
 
+      {record.trafficStats && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">流量来源</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+              <div className="p-3 bg-muted/30 rounded-lg text-center">
+                <div className="text-muted-foreground text-xs">累计观看</div>
+                <div className="text-xl font-bold">{formatNumber(record.trafficStats.totalPV)}</div>
+              </div>
+              <div className="p-3 bg-blue-500/5 rounded-lg text-center">
+                <div className="text-muted-foreground text-xs">推荐 FEED</div>
+                <div className="text-lg font-bold text-blue-600">{record.trafficStats.feedRatio}%</div>
+              </div>
+              <div className="p-3 bg-purple-500/5 rounded-lg text-center">
+                <div className="text-muted-foreground text-xs">直播广场</div>
+                <div className="text-lg font-bold text-purple-600">{record.trafficStats.squareRatio}%</div>
+              </div>
+              <div className="p-3 bg-orange-500/5 rounded-lg text-center">
+                <div className="text-muted-foreground text-xs">搜索</div>
+                <div className="text-lg font-bold text-orange-600">{record.trafficStats.searchRatio}%</div>
+              </div>
+              <div className="p-3 bg-green-500/5 rounded-lg text-center">
+                <div className="text-muted-foreground text-xs">短视频</div>
+                <div className="text-lg font-bold text-green-600">{record.trafficStats.videoRatio}%</div>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {[
+                { label: '直播推荐 FEED', pv: record.trafficStats.feedPV, ratio: record.trafficStats.feedRatio, color: 'bg-blue-500' },
+                { label: '直播广场', pv: record.trafficStats.squarePV, ratio: record.trafficStats.squareRatio, color: 'bg-purple-500' },
+                { label: '搜索', pv: record.trafficStats.searchPV, ratio: record.trafficStats.searchRatio, color: 'bg-orange-500' },
+                { label: '短视频引流', pv: record.trafficStats.videoPV, ratio: record.trafficStats.videoRatio, color: 'bg-green-500' },
+                { label: '其他流量', pv: record.trafficStats.otherPV, ratio: record.trafficStats.otherRatio, color: 'bg-gray-400' },
+              ].map(item => (
+                <div key={item.label} className="flex items-center gap-3 text-sm">
+                  <span className="w-24 text-muted-foreground text-xs text-right">{item.label}</span>
+                  <div className="flex-1 h-5 bg-muted rounded-full overflow-hidden">
+                    <div
+                      className={`h-full ${item.color} rounded-full transition-all`}
+                      style={{ width: `${Math.max(item.ratio, 0.5)}%` }}
+                    />
+                  </div>
+                  <span className="w-16 text-xs font-medium text-right">{item.ratio}%</span>
+                  <span className="w-20 text-xs text-muted-foreground text-right">{formatNumber(item.pv)}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {record.conversionStats && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">转化价值</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="p-4 bg-muted/30 rounded-lg">
+                <div className="text-muted-foreground text-xs mb-1">UV 价值</div>
+                <div className="text-2xl font-bold">{record.conversionStats.uvValue.toFixed(2)}</div>
+              </div>
+              <div className="p-4 bg-muted/30 rounded-lg">
+                <div className="text-muted-foreground text-xs mb-1">客单价</div>
+                <div className="text-2xl font-bold">{formatCurrency(record.conversionStats.avgOrderPrice)}</div>
+              </div>
+              <div className="p-4 bg-muted/30 rounded-lg">
+                <div className="text-muted-foreground text-xs mb-1">粉丝成交占比</div>
+                <div className="text-2xl font-bold">{record.conversionStats.fanGMVRatio}%</div>
+              </div>
+              <div className="p-4 bg-muted/30 rounded-lg">
+                <div className="text-muted-foreground text-xs mb-1">购买粉丝数</div>
+                <div className="text-2xl font-bold">{formatNumber(record.conversionStats.fanBuyerCount)}</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {record.tradeStats && (
         <>
           <Card>
@@ -321,14 +402,14 @@ export default function MonitorHistoryDetailPage() {
         </>
       )}
 
-      {!record.tradeStats && (
+      {!record.tradeStats && !record.trafficStats && !record.conversionStats && (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            本场直播暂无交易数据
+            本场直播暂无经营数据
             {(record.platform === 'douyin' || record.platform === 'buyin') && (
                <>
                  <p className="text-xs mt-2">
-                   交易数据需要通过电商罗盘采集，需要满足以下条件：
+                   经营数据（流量来源、转化价值、订单）需要通过电商罗盘采集，需要满足以下条件：
                  </p>
                  <ul className="text-xs mt-2 text-left max-w-md mx-auto space-y-1">
                    <li>① 账号需已开通抖音小店并登录抖店/百应中控台</li>

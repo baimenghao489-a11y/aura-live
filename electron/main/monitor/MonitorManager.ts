@@ -239,12 +239,20 @@ export class MonitorManager {
     return [...this.history]
   }
 
-  updateHistoryTradeStats(historyId: string, tradeStats: LiveTradeStats): boolean {
+  updateHistoryLiveStats(historyId: string, stats: {
+    tradeStats?: LiveTradeStats
+    trafficStats?: LiveTrafficStats
+    conversionStats?: LiveConversionStats
+    paidTrafficStats?: LivePaidTrafficStats
+  }): boolean {
     const record = this.history.find(h => h.id === historyId)
     if (!record) {
       return false
     }
-    record.tradeStats = tradeStats
+    if (stats.tradeStats) record.tradeStats = stats.tradeStats
+    if (stats.trafficStats) record.trafficStats = stats.trafficStats
+    if (stats.conversionStats) record.conversionStats = stats.conversionStats
+    if (stats.paidTrafficStats) record.paidTrafficStats = stats.paidTrafficStats
     this.savePersistedHistory()
     return true
   }
