@@ -1,5 +1,11 @@
 /// <reference types="vite-electron-plugin/electron-env" />
 
+declare module 'nodemailer' {
+  export function createTransport(config: unknown): {
+    sendMail(opts: unknown): Promise<unknown>
+  }
+}
+
 declare namespace NodeJS {
   interface ProcessEnv {
     VSCODE_DEBUG?: 'true'

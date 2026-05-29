@@ -1,14 +1,9 @@
-/**
- * 内置默认 providers，作为首次启动或离线时的降级方案。
- * 应用启动时会从 GitHub 获取最新 providers 并缓存到本地，
- * 后续启动优先使用缓存。
- */
-export const providers: Record<string, ProviderInfo> = {
+export const providers = {
   deepseek: {
     name: 'DeepSeek',
     baseURL: 'https://api.deepseek.com',
     apiUrl: 'https://platform.deepseek.com/api_keys',
-    models: ['deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'],
+    models: ['deepseek-chat', 'deepseek-reasoner'],
   },
   openrouter: {
     name: 'OpenRouter',
@@ -19,9 +14,11 @@ export const providers: Record<string, ProviderInfo> = {
       'deepseek/deepseek-v3.2-speciale',
       'deepseek/deepseek-v3.2',
       'deepseek/deepseek-v3.2-exp',
+      'deepseek/deepseek-v3.1-terminus:exacto',
       'deepseek/deepseek-v3.1-terminus',
       'deepseek/deepseek-chat-v3.1',
       'tngtech/deepseek-r1t2-chimera',
+      'deepseek/deepseek-r1-0528:free',
       'deepseek/deepseek-r1-0528',
       'deepseek/deepseek-chat-v3-0324',
       'deepseek/deepseek-r1-distill-qwen-32b',
@@ -49,6 +46,7 @@ export const providers: Record<string, ProviderInfo> = {
       'deepseek-ai/DeepSeek-R1-Distill-Qwen-14B',
       'deepseek-ai/DeepSeek-R1-Distill-Qwen-7B',
       'deepseek-ai/DeepSeek-V2.5',
+      'deepseek-ai/deepseek-vl2',
     ],
   },
   volcengine: {
@@ -58,4 +56,4 @@ export const providers: Record<string, ProviderInfo> = {
     models: [],
   },
   custom: { name: '自定义', baseURL: '', apiUrl: '', models: [] },
-}
+} as const

@@ -11,6 +11,8 @@ import windowManager from './windowManager'
 import './ipc'
 import { createLogger } from './logger'
 import { accountManager } from './managers/AccountManager'
+import { initDatabase, migrateFromJSON } from './database'
+import { monitorManager } from './monitor/MonitorManager'
 
 // const _require = createRequire(import.meta.url)
 
@@ -136,6 +138,12 @@ async function createWindow() {
 app
   .whenReady()
   .then(logStartupInfo)
+  .then(() => {
+    const userDataPath = app.getPath('userData')
+    initDatabase(userDataPath)
+    migrateFromJSON(userDataPath)
+    monitorManager.initialize()
+  })
   .then(() => providerService.initialize())
   .then(createWindow)
 

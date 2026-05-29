@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, DownloadIcon } from 'lucide-react'
+import { ArrowLeftIcon, DownloadIcon, SparklesIcon } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Title } from '@/components/common/Title'
@@ -142,6 +142,10 @@ export default function MonitorHistoryDetailPage() {
             description={`${platformLabels[record.platform]} · ${formatDate(record.startTime)}`}
           />
         </div>
+        <Button variant="outline" size="sm" onClick={() => navigate(`/monitor/history/${record.id}/review`)}>
+          <SparklesIcon className="mr-2 h-4 w-4" />
+          AI 回顾
+        </Button>
       </div>
 
       <Card>

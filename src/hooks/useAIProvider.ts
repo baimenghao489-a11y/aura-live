@@ -93,6 +93,9 @@ export const useAIProviderStore = create<AIProviderStore>()(
         },
         setApiKey: (type, provider, key) => {
           set(state => {
+            if (!state[type].apiKeys) {
+              state[type].apiKeys = createDefaultApiKeys()
+            }
             state[type].apiKeys[provider] = key
           })
         },
@@ -115,6 +118,16 @@ export const useAIProviderStore = create<AIProviderStore>()(
           }
           return migratedState
         }
+        
+        // 确保数据结构完整
+        const state = persistedState as any
+        if (state.chat && !state.chat.apiKeys) {
+          state.chat.apiKeys = createDefaultApiKeys()
+        }
+        if (state.autoReply && !state.autoReply.apiKeys) {
+          state.autoReply.apiKeys = createDefaultApiKeys()
+        }
+        
         return persistedState
       },
     },

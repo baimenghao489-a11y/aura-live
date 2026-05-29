@@ -23,6 +23,7 @@ import { useAutoPopUpStore } from './hooks/useAutoPopUp'
 import { useAutoReply, useAutoReplyStore } from './hooks/useAutoReply'
 import { useChromeConfigStore } from './hooks/useChromeConfig'
 import { useLiveControlStore } from './hooks/useLiveControl'
+import { useMonitorSync } from './hooks/useMonitor'
 import { useToast } from './hooks/useToast'
 import { useUpdateConfigStore, useUpdateStore } from './hooks/useUpdate'
 
@@ -89,6 +90,7 @@ function App() {
   }, [accounts, currentAccountId])
 
   useGlobalIpcListener()
+  useMonitorSync()
 
   const handleRefresh = () => {
     window.location.reload()
@@ -112,7 +114,7 @@ function App() {
               <Sidebar />
 
               {/* 主要内容区域 */}
-              <main className="flex-1 overflow-y-auto p-8">
+              <main className="flex-1 overflow-y-auto">
                 <Outlet />
               </main>
             </div>

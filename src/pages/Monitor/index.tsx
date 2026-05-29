@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useToast } from '@/hooks/useToast'
-import { useMonitorActions, useMonitorEvents, useMonitorStore, useSyncTargets } from '@/hooks/useMonitor'
+import { useMonitorActions, useMonitorEvents, useMonitorStore, useMonitorSync } from '@/hooks/useMonitor'
 
 const platformLabels: Record<MonitorPlatform, string> = {
   douyin: '抖音',
@@ -33,7 +33,7 @@ export default function MonitorPage() {
   const synced = useMonitorStore(s => s.synced)
   const navigate = useNavigate()
   const { loadHistory } = useMonitorEvents()
-  const { doSync } = useSyncTargets()
+  useMonitorSync()
   const { handleStartMonitor, handleStopMonitor, handleRemoveTarget } = useMonitorActions()
   const { toast } = useToast()
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({})
@@ -49,10 +49,8 @@ export default function MonitorPage() {
 
   useEffect(() => {
     loadHistory()
-    doSync()
   }, [])
 
-  const liveCount = Object.values(statuses).filter(st => st?.type === 'live_start' && st.data?.isLiving).length
   const monitoringCount = monitoringIds.length
 
   const onToggleMonitor = async (targetId: string) => {
@@ -94,7 +92,7 @@ export default function MonitorPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground">监控总数</CardTitle>
@@ -105,28 +103,10 @@ export default function MonitorPage() {
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground">正在直播</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-green-500">{liveCount}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground">监控运行中</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-blue-500">{monitoringCount}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground">总观看</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold tabular-nums">
-              {formatNumber(Object.values(statuses).reduce((sum, s) => sum + (s?.data?.viewerCount || 0), 0))}
-            </div>
           </CardContent>
         </Card>
       </div>

@@ -1,21 +1,29 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
+import { useEffect } from 'react'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { EVENTS, eventEmitter } from '@/utils/events'
+import { clearAccountStorage } from '@/utils/storage'
 
-interface Account {
+export interface Account {
   id: string
   name: string
+  platform?: string
+  avatarUrl?: string | null
 }
 
 interface AccountsStore {
   accounts: Account[]
   currentAccountId: string
-  addAccount: (name: string) => void
-  removeAccount: (id: string) => void
+  loaded: boolean
+  setLoaded: (loaded: boolean) => void
+  addAccount: (name: string, platform?: string) => Promise<string>
+  removeAccount: (id: string) => Promise<void>
   switchAccount: (id: string) => void
   getCurrentAccount: () => Account | undefined
-  updateAccountName: (id: string, name: string) => void
+  updateAccountName: (id: string, name: string) => Promise<void>
+  loadFromDatabase: () => Promise<void>
 }
 
 export const useAccounts = create<AccountsStore>()(
@@ -23,23 +31,72 @@ export const useAccounts = create<AccountsStore>()(
     immer((set, get) => ({
       accounts: [{ id: 'default', name: '默认账号' }],
       currentAccountId: 'default',
+      loaded: false,
+      setLoaded: (loaded: boolean) => set({ loaded }),
 
-      addAccount: (name: string) => {
+      loadFromDatabase: async () => {
+        try {
+          const accounts: { id: string; accountName: string; platform: string; avatarUrl: string | null }[] = await window.ipcRenderer.invoke(
+            IPC_CHANNELS.account.getAllAccounts,
+          )
+          if (accounts.length > 0) {
+            set(state => {
+              state.accounts = accounts.map((acc: { id: string; accountName: string; platform: string; avatarUrl: string | null }) => ({
+                id: acc.id,
+                name: acc.accountName,
+                platform: acc.platform,
+                avatarUrl: acc.avatarUrl,
+              }))
+              if (!state.accounts.find(a => a.id === state.currentAccountId)) {
+                state.currentAccountId = state.accounts[0]?.id || 'default'
+              }
+              state.loaded = true
+            })
+          } else {
+            set({ loaded: true })
+          }
+        } catch (err) {
+          console.error('Failed to load accounts from database:', err)
+          set({ loaded: true })
+        }
+      },
+
+      addAccount: async (name: string, platform?: string) => {
+        const newId = crypto.randomUUID()
+        try {
+          await window.ipcRenderer.invoke(IPC_CHANNELS.account.createAccount, {
+            id: newId,
+            platform: platform || 'unknown',
+            accountName: name,
+            avatarUrl: null,
+            cookie: null,
+            status: 'active',
+          })
+        } catch (err) {
+          console.error('Failed to create account in database:', err)
+        }
         set(state => {
-          const newId = crypto.randomUUID()
           state.accounts.push({
             id: newId,
             name,
+            platform,
           })
           eventEmitter.emit(EVENTS.ACCOUNT_ADDED, newId, name)
         })
+        return newId
       },
 
-      removeAccount: (id: string) => {
+      removeAccount: async (id: string) => {
+        if (id === 'default') {
+          return
+        }
+        try {
+          await window.ipcRenderer.invoke(IPC_CHANNELS.account.deleteAccount, id)
+        } catch (err) {
+          console.error('Failed to delete account from database:', err)
+        }
+        clearAccountStorage(id)
         set(state => {
-          if (id === 'default') {
-            return
-          }
           state.accounts = state.accounts.filter(acc => acc.id !== id)
           if (state.currentAccountId === id) {
             state.currentAccountId = 'default'
@@ -59,18 +116,56 @@ export const useAccounts = create<AccountsStore>()(
         return get().accounts.find(acc => acc.id === get().currentAccountId)
       },
 
-      updateAccountName: (id: string, name: string) => {
+      updateAccountName: async (id: string, name: string) => {
         set(state => {
           const account = state.accounts.find(acc => acc.id === id)
           if (account) {
             account.name = name
-            // eventEmitter.emit(EVENTS.ACCOUNT_UPDATED, id, name)
           }
         })
+        try {
+          await window.ipcRenderer.invoke(IPC_CHANNELS.account.updateAccount, id, {
+            accountName: name,
+          })
+        } catch (err) {
+          console.error('Failed to update account name in database:', err)
+        }
       },
     })),
     {
       name: 'accounts-storage',
+      partialize: state => ({
+        accounts: state.accounts,
+        currentAccountId: state.currentAccountId,
+      }),
+      version: 2,
+      migrate: (persistedState: unknown, version: number) => {
+        if (version < 2) {
+          const oldState = persistedState as {
+            accounts: Account[]
+            currentAccountId: string
+          }
+          return {
+            ...oldState,
+            loaded: false,
+          }
+        }
+        return persistedState as AccountsStore
+      },
     },
   ),
 )
+
+export function useAccountsWithSync() {
+  const store = useAccounts()
+  const loaded = useAccounts(s => s.loaded)
+  const loadFromDatabase = useAccounts(s => s.loadFromDatabase)
+
+  useEffect(() => {
+    if (!loaded) {
+      loadFromDatabase()
+    }
+  }, [loaded, loadFromDatabase])
+
+  return store
+}

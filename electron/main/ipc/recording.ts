@@ -1,5 +1,6 @@
 import { createLogger } from '#/logger'
 import { recordingManager } from '#/recording/RecordingManager'
+import { recordingDao } from '#/database'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { typedIpcMainHandle } from '#/utils'
 
@@ -35,7 +36,15 @@ export function registerRecordingIPC(): void {
     recordingManager.openFolder()
   })
 
-  typedIpcMainHandle(IPC_CHANNELS.tasks.recording.deleteFile, (_event, fileId) => {
-    recordingManager.deleteFile(fileId)
+  typedIpcMainHandle(IPC_CHANNELS.tasks.recording.deleteFile, async (_event, fileId) => {
+    return recordingManager.deleteFile(fileId)
+  })
+
+  typedIpcMainHandle(IPC_CHANNELS.recording.getRecordingsByTarget as any, (_event: any, ...args: any[]) => {
+    return recordingDao.getRecordingsByTarget(args[0])
+  })
+
+  typedIpcMainHandle(IPC_CHANNELS.recording.getRecordingFiles as any, () => {
+    return recordingDao.getAllFiles()
   })
 }

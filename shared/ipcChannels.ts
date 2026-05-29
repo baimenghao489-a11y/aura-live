@@ -72,6 +72,26 @@ export const IPC_CHANNELS = {
       deleteFile: 'tasks:recording:deleteFile',
       taskStatus: 'tasks:recording:taskStatus',
     },
+    // 直播回顾
+    review: {
+      generate: 'tasks:review:generate',
+      getReview: 'tasks:review:getReview',
+      getReviewsByTarget: 'tasks:review:getReviewsByTarget',
+    },
+    // 通知推送
+    notifier: {
+      send: 'tasks:notifier:send',
+      test: 'tasks:notifier:test',
+      getChannels: 'tasks:notifier:getChannels',
+      addChannel: 'tasks:notifier:addChannel',
+      updateChannel: 'tasks:notifier:updateChannel',
+      deleteChannel: 'tasks:notifier:deleteChannel',
+      getChannelTypes: 'tasks:notifier:getChannelTypes',
+    },
+  },
+  recording: {
+    getRecordingsByTarget: 'recording:getRecordingsByTarget',
+    getRecordingFiles: 'recording:getRecordingFiles',
   },
   config: {
     save: 'config:save',
@@ -95,6 +115,11 @@ export const IPC_CHANNELS = {
   },
   account: {
     switch: 'account:switch',
+    getAllAccounts: 'account:getAllAccounts',
+    getAccountById: 'account:getAccountById',
+    createAccount: 'account:createAccount',
+    updateAccount: 'account:updateAccount',
+    deleteAccount: 'account:deleteAccount',
   },
   log: 'log',
   app: {
@@ -103,5 +128,37 @@ export const IPC_CHANNELS = {
     openExternal: 'app:openExternal',
     getProviders: 'app:getProviders',
     providersUpdated: 'app:providersUpdated',
+  },
+  aiProvider: {
+    getAllConfigs: 'aiProvider:getAllConfigs',
+    getConfigByType: 'aiProvider:getConfigByType',
+    upsertConfig: 'aiProvider:upsertConfig',
+    getDecryptedApiKey: 'aiProvider:getDecryptedApiKey',
+    deleteConfig: 'aiProvider:deleteConfig',
+  },
+  autoReplyRule: {
+    getRulesByAccount: 'autoReplyRule:getRulesByAccount',
+    createRule: 'autoReplyRule:createRule',
+    updateRule: 'autoReplyRule:updateRule',
+    deleteRule: 'autoReplyRule:deleteRule',
+  },
+  chatHistory: {
+    getHistoryByType: 'chatHistory:getHistoryByType',
+    getHistoryBySessionId: 'chatHistory:getHistoryBySessionId',
+    insertMessage: 'chatHistory:insertMessage',
+    clearHistoryByType: 'chatHistory:clearHistoryByType',
+    clearHistoryBySessionId: 'chatHistory:clearHistoryBySessionId',
+    deleteMessage: 'chatHistory:deleteMessage',
+  },
+  chatSession: {
+    getSessionsByType: 'chatSession:getSessionsByType',
+    createSession: 'chatSession:createSession',
+    updateSession: 'chatSession:updateSession',
+    deleteSession: 'chatSession:deleteSession',
+  },
+  snapshot: {
+    getSnapshotsByTarget: 'snapshot:getSnapshotsByTarget',
+    getSnapshotsByTimeRange: 'snapshot:getSnapshotsByTimeRange',
+    insertSnapshot: 'snapshot:insertSnapshot',
   },
 } as const

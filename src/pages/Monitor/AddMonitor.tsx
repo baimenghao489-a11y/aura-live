@@ -1,5 +1,5 @@
 import { ArrowLeftIcon, CheckCircle2Icon, AlertCircleIcon, XCircleIcon, InfoIcon } from 'lucide-react'
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Title } from '@/components/common/Title'
 import { Badge } from '@/components/ui/badge'
@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { useToast } from '@/hooks/useToast'
 import { useMonitorActions, useMonitorStore } from '@/hooks/useMonitor'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 
 const platformOptions: { value: MonitorPlatform; label: string; placeholder: string }[] = [
   { value: 'douyin', label: '抖音', placeholder: 'https://live.douyin.com/...' },
@@ -33,6 +34,14 @@ export default function AddMonitorPage() {
   const [url, setUrl] = useState('')
   const [alias, setAlias] = useState('')
   const [enableRecording, setEnableRecording] = useState(false)
+
+  useEffect(() => {
+    window.ipcRenderer.invoke(IPC_CHANNELS.tasks.recording.getConfig).then((config: RecordingConfig) => {
+      if (config?.autoRecord) {
+        setEnableRecording(true)
+      }
+    }).catch(() => {})
+  }, [])
 
   const currentPlatform = platformOptions.find(p => p.value === platform)
 

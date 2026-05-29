@@ -4,6 +4,7 @@ import * as path from 'node:path'
 import { createLogger } from '#/logger'
 import windowManager from '#/windowManager'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
+import { recordingDao } from '#/database'
 import { RecordingSession } from './RecordingSession'
 
 const logger = createLogger('RecordingManager')
@@ -28,27 +29,67 @@ export class RecordingManager {
     this.loadPersistedData()
   }
 
-  private get dataFilePath(): string {
-    return path.join(process.cwd(), 'recording-data.json')
-  }
-
   private loadPersistedData(): void {
     try {
-      if (fs.existsSync(this.dataFilePath)) {
-        const raw = JSON.parse(fs.readFileSync(this.dataFilePath, 'utf-8'))
+      const dbFiles = recordingDao.getAllFiles()
+      if (dbFiles.length > 0) {
+        this.files = dbFiles.map(f => ({
+          id: f.id,
+          fileName: path.basename(f.filePath),
+          filePath: f.filePath,
+          platform: f.recordingId.includes('_') ? f.recordingId.split('_')[0] as any : 'douyin',
+          hostName: '',
+          startTime: f.createdAt,
+          endTime: f.createdAt + (f.durationSeconds || 0) * 1000,
+          duration: f.durationSeconds || 0,
+          fileSize: f.fileSize,
+          format: f.fileFormat,
+        }))
+        logger.info(`从数据库加载录制文件: ${this.files.length} 个`)
+        return
+      }
+    } catch (err) {
+      logger.warn('从数据库加载录制文件失败，尝试 JSON 文件', err)
+    }
+
+    try {
+      const dataFilePath = path.join(process.cwd(), 'recording-data.json')
+      if (fs.existsSync(dataFilePath)) {
+        const raw = JSON.parse(fs.readFileSync(dataFilePath, 'utf-8'))
         if (Array.isArray(raw.files)) this.files = raw.files
-        logger.info(`加载录制数据: ${this.files.length} 个文件记录`)
+        logger.info(`从 JSON 加载录制数据: ${this.files.length} 个文件记录`)
       }
     } catch (err) {
       logger.warn('加载录制数据失败', err)
     }
   }
 
-  private savePersistedData(): void {
+  private saveToDatabase(file: RecordingFile): void {
     try {
-      fs.writeFileSync(this.dataFilePath, JSON.stringify({ files: this.files }, null, 2))
+      recordingDao.insertFile({
+        id: file.id,
+        recordingId: `${file.platform}_${file.startTime}`,
+        filePath: file.filePath,
+        fileSize: file.fileSize,
+        fileFormat: file.format,
+        durationSeconds: file.duration,
+        resolution: null,
+        ossBucket: null,
+        ossKey: null,
+        ossUrl: null,
+        ossStatus: 'local',
+        ossUploadedAt: null,
+      })
     } catch (err) {
-      logger.error('保存录制数据失败', err)
+      logger.error('保存录制文件到数据库失败', err)
+    }
+  }
+
+  private deleteFromDatabase(fileId: string): void {
+    try {
+      recordingDao.deleteFile(fileId)
+    } catch (err) {
+      logger.error('从数据库删除录制文件失败', err)
     }
   }
 
@@ -130,7 +171,7 @@ export class RecordingManager {
 
     if (task.outputPath && fs.existsSync(task.outputPath)) {
       const stat = fs.statSync(task.outputPath)
-      this.files.unshift({
+      const file: RecordingFile = {
         id: `${targetId}_${Date.now()}`,
         fileName: path.basename(task.outputPath),
         filePath: task.outputPath,
@@ -141,9 +182,10 @@ export class RecordingManager {
         duration: task.duration,
         fileSize: stat.size,
         format: session.format,
-      })
+      }
+      this.files.unshift(file)
+      this.saveToDatabase(file)
       this.trimFiles()
-      this.savePersistedData()
     }
 
     this.sessions.delete(targetId)
@@ -174,7 +216,7 @@ export class RecordingManager {
       logger.warn(`删除文件失败: ${file.filePath}`, err)
     }
     this.files.splice(idx, 1)
-    this.savePersistedData()
+    this.deleteFromDatabase(fileId)
   }
 
   openFolder(): void {

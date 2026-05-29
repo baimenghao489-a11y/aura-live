@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import { EyeIcon, FolderOpenIcon, HistoryIcon, ListVideoIcon, VideoIcon, BarChart3Icon } from 'lucide-react'
+import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon } from 'lucide-react'
 import { abilities, autoReplyPlatforms } from '@/abilities'
 import { useCurrentAutoMessage } from '@/hooks/useAutoMessage'
 import { useCurrentAutoPopUp } from '@/hooks/useAutoPopUp'
@@ -69,6 +69,7 @@ export default function Sidebar() {
       name: '系统设置',
       items: [
         { path: '/settings', name: '应用设置', icon: <CarbonSettings className="w-5 h-5" /> },
+        { path: '/settings/notify', name: '通知渠道', icon: <BellIcon className="w-5 h-5" /> },
       ],
     },
   ]

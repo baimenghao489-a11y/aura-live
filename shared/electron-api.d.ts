@@ -135,6 +135,20 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.recording.deleteFile]: (fileId: string) => void
   [IPC_CHANNELS.tasks.recording.taskStatus]: (task: RecordingTask) => void
 
+  // 直播回顾
+  [IPC_CHANNELS.tasks.review.generate]: (params: { historyId: string; aiConfig: { apiKey: string; provider: string; model: string; customBaseURL?: string } }) => Promise<{ success: boolean; review?: any; error?: string }>
+  [IPC_CHANNELS.tasks.review.getReview]: (params: { historyId: string }) => any
+  [IPC_CHANNELS.tasks.review.getReviewsByTarget]: (params: { targetId: string }) => any[]
+
+  // 通知推送
+  [IPC_CHANNELS.tasks.notifier.send]: (params: { payload: any }) => any[]
+  [IPC_CHANNELS.tasks.notifier.test]: (params: { channelId: string }) => any
+  [IPC_CHANNELS.tasks.notifier.getChannels]: () => any[]
+  [IPC_CHANNELS.tasks.notifier.addChannel]: (params: { name: string; channelType: string; config: Record<string, string> }) => any
+  [IPC_CHANNELS.tasks.notifier.updateChannel]: (params: { id: string; updates: Record<string, unknown> }) => boolean
+  [IPC_CHANNELS.tasks.notifier.deleteChannel]: (params: { id: string }) => boolean
+  [IPC_CHANNELS.tasks.notifier.getChannelTypes]: () => any[]
+
   // Updater
   [IPC_CHANNELS.updater.checkUpdate]: () => Promise<
     { latestVersion: string; currentVersion: string; releaseNote?: string } | undefined
@@ -165,6 +179,47 @@ export interface IpcChannels {
   [IPC_CHANNELS.app.providersUpdated]: (providers: Record<string, ProviderInfo>) => void
 
   [IPC_CHANNELS.account.switch]: (params: { account: Account }) => void
+  [IPC_CHANNELS.account.getAllAccounts]: () => { id: string; platform: string; accountName: string; avatarUrl: string | null; status: string; createdAt: number; updatedAt: number }[]
+  [IPC_CHANNELS.account.getAccountById]: (id: string) => { id: string; platform: string; accountName: string; avatarUrl: string | null; status: string; createdAt: number; updatedAt: number } | null
+  [IPC_CHANNELS.account.createAccount]: (data: { id: string; platform: string; accountName: string; avatarUrl: string | null; cookie: string | null; status: string }) => any
+  [IPC_CHANNELS.account.updateAccount]: (id: string, updates: Record<string, unknown>) => boolean
+  [IPC_CHANNELS.account.deleteAccount]: (id: string) => boolean
+
+  // AI Provider
+  [IPC_CHANNELS.aiProvider.getAllConfigs]: () => any[]
+  [IPC_CHANNELS.aiProvider.getConfigByType]: (type: string) => any | null
+  [IPC_CHANNELS.aiProvider.upsertConfig]: (data: Record<string, unknown>) => any
+  [IPC_CHANNELS.aiProvider.getDecryptedApiKey]: (encryptedKey: string) => string
+  [IPC_CHANNELS.aiProvider.deleteConfig]: (id: string) => boolean
+
+  // Auto Reply Rules
+  [IPC_CHANNELS.autoReplyRule.getRulesByAccount]: (accountId: string) => any[]
+  [IPC_CHANNELS.autoReplyRule.createRule]: (data: Record<string, unknown>) => any
+  [IPC_CHANNELS.autoReplyRule.updateRule]: (id: string, updates: Record<string, unknown>) => boolean
+  [IPC_CHANNELS.autoReplyRule.deleteRule]: (id: string) => boolean
+
+  // Chat History
+  [IPC_CHANNELS.chatHistory.getHistoryByType]: (type: string, limit?: number) => any[]
+  [IPC_CHANNELS.chatHistory.getHistoryBySessionId]: (sessionId: string) => any[]
+  [IPC_CHANNELS.chatHistory.insertMessage]: (data: Record<string, unknown>) => any
+  [IPC_CHANNELS.chatHistory.clearHistoryByType]: (type: string) => number
+  [IPC_CHANNELS.chatHistory.clearHistoryBySessionId]: (sessionId: string) => number
+  [IPC_CHANNELS.chatHistory.deleteMessage]: (id: string) => boolean
+
+  // Chat Session
+  [IPC_CHANNELS.chatSession.getSessionsByType]: (type: string) => any[]
+  [IPC_CHANNELS.chatSession.createSession]: (type: string, title: string, id?: string) => any
+  [IPC_CHANNELS.chatSession.updateSession]: (id: string, data: { title?: string }) => boolean
+  [IPC_CHANNELS.chatSession.deleteSession]: (id: string) => boolean
+
+  // Recording DB
+  [IPC_CHANNELS.recording.getRecordingsByTarget]: (targetId: string) => any[]
+  [IPC_CHANNELS.recording.getRecordingFiles]: () => any[]
+
+  // Snapshot
+  [IPC_CHANNELS.snapshot.getSnapshotsByTarget]: (targetId: string, limit?: number) => any[]
+  [IPC_CHANNELS.snapshot.getSnapshotsByTimeRange]: (targetId: string, startTime: number, endTime: number) => any[]
+  [IPC_CHANNELS.snapshot.insertSnapshot]: (data: Record<string, unknown>) => any
 
   // Log
   [IPC_CHANNELS.log]: (message: LogMessage) => void

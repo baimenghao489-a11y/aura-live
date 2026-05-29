@@ -180,8 +180,8 @@ export default function ChatBox() {
   const { scrollAreaRef } = useScrollToBottom(messages)
 
   return (
-    <Card className="flex flex-col h-[calc(100vh-20rem)] border-none">
-      <CardContent className="flex-1 flex flex-col gap-4 p-0 overflow-hidden">
+    <Card className="flex flex-col h-full border-none rounded-none">
+      <CardContent className="flex-1 flex flex-col min-h-0 p-0">
         <ScrollArea ref={scrollAreaRef} className="flex-1 px-6 py-4">
           <MessageList messages={messages} status={status} onRetry={sendMessage} />
         </ScrollArea>

@@ -47,6 +47,7 @@ export default defineConfig(({ command }) => {
                   // (ws 移回 dependencies 虽然正常不报错，但是安装后启动也会报错)
                   'bufferutil',
                   'utf-8-validate',
+                  'nodemailer',
                   ...Object.keys('dependencies' in pkg ? pkg.dependencies : {}),
                 ],
               },

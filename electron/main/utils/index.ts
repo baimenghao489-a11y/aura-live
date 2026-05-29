@@ -1,4 +1,5 @@
 export * from './common'
+export * from './encryption'
 export * from './ipc'
 export * from './mock'
 export * from './screenshot'

@@ -1,24 +1,48 @@
 import { useEffect } from 'react'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
-import { providers as defaultProviders } from 'shared/providers'
 import { create } from 'zustand'
 import { createSelectors } from '@/utils/zustand'
 
 interface ProvidersState {
-  /** 当前 providers 数据（初始为内置默认值，异步从主进程获取后更新） */
   providers: Record<string, ProviderInfo>
-  /** 是否已尝试从主进程加载 */
   loaded: boolean
 }
 
+const BUILTIN_PROVIDERS: Record<string, ProviderInfo> = {
+  deepseek: {
+    name: 'DeepSeek',
+    baseURL: 'https://api.deepseek.com',
+    apiUrl: 'https://platform.deepseek.com/api_keys',
+    models: ['deepseek-chat', 'deepseek-reasoner'],
+  },
+  openrouter: {
+    name: 'OpenRouter',
+    baseURL: 'https://openrouter.ai/api/v1',
+    apiUrl: 'https://openrouter.ai/keys',
+    models: ['deepseek/deepseek-chat'],
+  },
+  siliconflow: {
+    name: '硅基流动',
+    baseURL: 'https://api.siliconflow.cn/v1',
+    apiUrl: 'https://cloud.siliconflow.cn/account/ak',
+    models: ['deepseek-ai/DeepSeek-V3'],
+  },
+  volcengine: {
+    name: '火山引擎',
+    baseURL: 'https://ark.cn-beijing.volces.com/api/v3/',
+    apiUrl: 'https://console.volcengine.com/ark/region:ark+cn-beijing/apiKey',
+    models: [],
+  },
+  custom: { name: '自定义', baseURL: '', apiUrl: '', models: [] },
+}
+
 const useProvidersStoreBase = create<ProvidersState>(() => ({
-  providers: { ...defaultProviders },
+  providers: { ...BUILTIN_PROVIDERS },
   loaded: false,
 }))
 
 export const useProvidersStore = createSelectors(useProvidersStoreBase)
 
-/** 获取当前 providers 数据。应用启动时自动从主进程加载最新数据。 */
 export function useProviders(): Record<string, ProviderInfo> {
   const { providers, loaded } = useProvidersStore()
   const store = useProvidersStore
@@ -26,7 +50,6 @@ export function useProviders(): Record<string, ProviderInfo> {
   useEffect(() => {
     if (loaded) return
 
-    // 从主进程获取 providers（可能是缓存或 GitHub 返回的最新数据）
     window.ipcRenderer.invoke(IPC_CHANNELS.app.getProviders).then(data => {
       if (data) {
         store.setState({ providers: data, loaded: true })
@@ -34,7 +57,6 @@ export function useProviders(): Record<string, ProviderInfo> {
     })
   }, [loaded])
 
-  // 监听主进程主动推送的 providers 更新（GitHub 获取完成后推送）
   useEffect(() => {
     const unsubscribe = window.ipcRenderer.on(
       IPC_CHANNELS.app.providersUpdated,

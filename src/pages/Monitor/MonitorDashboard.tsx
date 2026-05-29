@@ -1,12 +1,11 @@
-import { ArrowLeftIcon, RefreshCwIcon, EyeIcon, HeartIcon, UsersIcon, TvIcon, ClockIcon, StarIcon } from 'lucide-react'
+import { ArrowLeftIcon, RefreshCwIcon, EyeIcon, HeartIcon, UsersIcon, TvIcon, StarIcon } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Title } from '@/components/common/Title'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { useIpcListener } from '@/hooks/useIpc'
-import { useMonitorStore } from '@/hooks/useMonitor'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 
 const platformLabels: Record<MonitorPlatform, string> = {
@@ -72,11 +71,9 @@ function StatItem({ icon, label, value, color }: { icon: React.ReactNode; label:
 
 export default function MonitorDashboardPage() {
   const navigate = useNavigate()
-  const statuses = useMonitorStore(s => s.statuses)
   const [roomDataList, setRoomDataList] = useState<LiveRoomData[]>([])
   const [loading, setLoading] = useState(false)
   const [wsDataMap, setWsDataMap] = useState<Record<string, { messages: WSRealtimeMessage[]; onlineCount: number }>>({})
-  const now = Date.now()
 
   useIpcListener(IPC_CHANNELS.tasks.monitor.wsEvent, (evt: unknown) => {
     const e = evt as WSRealtimeEvent
@@ -123,10 +120,6 @@ export default function MonitorDashboardPage() {
       targetId: d.targetId,
     }))
 
-  const totalViewers = roomDataList.reduce((s, d) => s + (d.viewerCount || 0), 0)
-  const totalLikes = roomDataList.reduce((s, d) => s + (d.likeCount || 0), 0)
-  const totalLive = liveItems.length
-
   return (
     <div className="min-h-screen bg-background p-6 space-y-6">
       <div className="flex items-center justify-between">
@@ -140,41 +133,6 @@ export default function MonitorDashboardPage() {
           <RefreshCwIcon className={`mr-1.5 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           刷新
         </Button>
-      </div>
-
-      <div className="grid grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground">直播中</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold text-green-500">{totalLive}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground">总观看</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tabular-nums text-blue-500">{formatNumber(totalViewers)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground">总点赞</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tabular-nums text-red-500">{formatNumber(totalLikes)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground">当前时间</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tabular-nums">{new Date(now).toLocaleTimeString()}</div>
-          </CardContent>
-        </Card>
       </div>
 
       {liveItems.length === 0 && (

@@ -4,8 +4,7 @@ import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { LiveMonitor } from './LiveMonitor'
 import { recordingManager } from '#/recording/RecordingManager'
 import type { LiveStatusCallback } from './LiveMonitor'
-import * as fs from 'node:fs'
-import * as path from 'node:path'
+import { monitorTargetDao, monitorHistoryDao, snapshotDao } from '#/database'
 
 const logger = createLogger('MonitorManager')
 
@@ -15,32 +14,65 @@ export class MonitorManager {
   private events: Map<string, LiveMonitorEvent | null> = new Map()
   private history: MonitorHistoryRecord[] = []
   private dataSnapshots: Map<string, LiveRoomData> = new Map()
+  private initialized = false
 
-  constructor() {
+  constructor() {}
+
+  initialize(): void {
+    if (this.initialized) return
+    this.initialized = true
     this.loadPersistedHistory()
-  }
-
-  private get historyFilePath(): string {
-    return path.join(process.cwd(), 'monitor-history.json')
+    this.loadPersistedTargets()
+    this.autoRestoreMonitors()
   }
 
   private loadPersistedHistory(): void {
     try {
-      if (fs.existsSync(this.historyFilePath)) {
-        const raw = JSON.parse(fs.readFileSync(this.historyFilePath, 'utf-8'))
-        if (Array.isArray(raw)) this.history = raw
-        logger.info(`加载监控历史: ${this.history.length} 条记录`)
-      }
+      this.history = monitorHistoryDao.getAllHistory()
+      logger.info(`加载监控历史: ${this.history.length} 条记录`)
     } catch (err) {
       logger.warn('加载监控历史失败', err)
     }
   }
 
-  private savePersistedHistory(): void {
+  private loadPersistedTargets(): void {
     try {
-      fs.writeFileSync(this.historyFilePath, JSON.stringify(this.history, null, 2))
+      const targets = monitorTargetDao.getAllTargets()
+      for (const target of targets) {
+        this.targets.set(target.id, target)
+      }
+      logger.info(`加载监控目标: ${targets.length} 个`)
     } catch (err) {
-      logger.error('保存监控历史失败', err)
+      logger.warn('加载监控目标失败', err)
+    }
+  }
+
+  private autoRestoreMonitors(): void {
+    try {
+      const runningTargets = monitorTargetDao.getRunningTargets()
+      logger.info(`自动恢复监控: ${runningTargets.length} 个需要恢复`)
+      for (const target of runningTargets) {
+        logger.info(`自动启动监控: ${target.hostName} (${target.platform})`)
+        const result = this.startMonitor(target.id)
+        if (!result.ok) {
+          logger.warn(`自动恢复监控失败: ${target.hostName} - ${result.error}`)
+          monitorTargetDao.setTargetRunning(target.id, false)
+        }
+      }
+
+      // 延迟发送初始状态给前端，让第一次 checkOnce 有足够时间完成
+      if (runningTargets.length > 0) {
+        setTimeout(() => {
+          for (const target of runningTargets) {
+            const status = this.getStatus(target.id)
+            if (status) {
+              windowManager.send(IPC_CHANNELS.tasks.monitor.monitorEvent, status)
+            }
+          }
+        }, 5000)
+      }
+    } catch (err) {
+      logger.error('自动恢复监控失败', err)
     }
   }
 
@@ -52,7 +84,8 @@ export class MonitorManager {
 
     if (event.type === 'live_start' && event.data?.streamUrls?.length) {
       const target = this.targets.get(event.targetId)
-      if (target?.enableRecording) {
+      const recordingConfig = recordingManager.getConfig()
+      if (recordingConfig.autoRecord && target?.enableRecording) {
         const bestUrl = event.data.streamUrls[0].url
         logger.info(`自动录制: ${event.data.hostName} (${event.targetId})`)
         recordingManager.startRecording(event.targetId, bestUrl, event.data.hostName, event.data.platform)
@@ -75,8 +108,12 @@ export class MonitorManager {
         duration: event.data?.startTime ? event.timestamp - event.data.startTime : undefined,
       }
       this.history.unshift(record)
-      this.savePersistedHistory()
-      this.trimHistory()
+      try {
+        monitorHistoryDao.insertHistory(record)
+        this.trimHistory()
+      } catch (err) {
+        logger.error('保存监控历史失败', err)
+      }
     }
     if (event.type === 'data_snapshot' && event.data) {
       const d = event.data
@@ -108,6 +145,24 @@ export class MonitorManager {
         streamUrls: d.streamUrls,
       }
       this.dataSnapshots.set(event.targetId, snapshot)
+
+      try {
+        snapshotDao.insertSnapshot({
+          targetId: event.targetId,
+          timestamp: event.timestamp,
+          viewerCount: d.viewerCount ?? null,
+          likeCount: d.likeCount ?? null,
+          followerCount: d.followerCount ?? null,
+          giftAmount: d.giftAmount ?? null,
+          commentCount: d.commentCount ?? null,
+          orderCount: d.orderCount ?? null,
+          onlineCount: d.onlineCount ?? null,
+          totalUserCount: d.totalUserCount ?? null,
+          rawData: d as unknown as Record<string, unknown>,
+        })
+      } catch (err) {
+        logger.warn('保存快照到数据库失败', err)
+      }
     }
 
     if (event.type === 'live_end') {
@@ -120,6 +175,11 @@ export class MonitorManager {
 
   addTarget(target: LiveMonitorTarget): void {
     this.targets.set(target.id, target)
+    try {
+      monitorTargetDao.insertTarget(target)
+    } catch (err) {
+      logger.warn('保存监控目标到数据库失败', err)
+    }
     logger.info(`添加监控目标: ${target.hostName} (${target.platform})`)
   }
 
@@ -134,6 +194,11 @@ export class MonitorManager {
     }
     const updated = { ...existing, ...updates }
     this.targets.set(targetId, updated)
+    try {
+      monitorTargetDao.updateTarget(targetId, updates)
+    } catch (err) {
+      logger.warn('更新监控目标数据库失败', err)
+    }
     if (wasRunning) {
       this.startMonitor(targetId)
     }
@@ -145,6 +210,12 @@ export class MonitorManager {
     this.stopMonitor(targetId)
     this.targets.delete(targetId)
     this.events.delete(targetId)
+    this.dataSnapshots.delete(targetId)
+    try {
+      monitorTargetDao.deleteTarget(targetId)
+    } catch (err) {
+      logger.warn('删除监控目标数据库失败', err)
+    }
     logger.info(`移除监控目标: ${targetId}`)
   }
 
@@ -172,6 +243,12 @@ export class MonitorManager {
     monitor.start()
     this.monitors.set(targetId, monitor)
 
+    try {
+      monitorTargetDao.setTargetRunning(targetId, true)
+    } catch (err) {
+      logger.warn('更新监控状态失败', err)
+    }
+
     windowManager.send(IPC_CHANNELS.tasks.monitor.monitorEvent, {
       type: 'monitor_started',
       targetId,
@@ -188,6 +265,14 @@ export class MonitorManager {
     }
     monitor.stop()
     this.monitors.delete(targetId)
+    this.dataSnapshots.delete(targetId)
+    recordingManager.stopRecording(targetId)
+
+    try {
+      monitorTargetDao.setTargetRunning(targetId, false)
+    } catch (err) {
+      logger.warn('更新监控状态失败', err)
+    }
 
     windowManager.send(IPC_CHANNELS.tasks.monitor.monitorEvent, {
       type: 'monitor_stopped',
@@ -253,7 +338,11 @@ export class MonitorManager {
     if (stats.trafficStats) record.trafficStats = stats.trafficStats
     if (stats.conversionStats) record.conversionStats = stats.conversionStats
     if (stats.paidTrafficStats) record.paidTrafficStats = stats.paidTrafficStats
-    this.savePersistedHistory()
+    try {
+      monitorHistoryDao.updateHistoryLiveStats(historyId, stats)
+    } catch (err) {
+      logger.error('更新历史直播统计失败', err)
+    }
     return true
   }
 
@@ -265,9 +354,19 @@ export class MonitorManager {
     return Array.from(this.dataSnapshots.values())
   }
 
+  getSnapshotsForTarget(targetId: string): LiveRoomData[] {
+    const snapshot = this.dataSnapshots.get(targetId)
+    return snapshot ? [snapshot] : []
+  }
+
   private trimHistory(): void {
     if (this.history.length > 1000) {
       this.history = this.history.slice(0, 1000)
+    }
+    try {
+      monitorHistoryDao.deleteOldHistory(1000)
+    } catch (err) {
+      logger.warn('清理旧历史记录失败', err)
     }
   }
 

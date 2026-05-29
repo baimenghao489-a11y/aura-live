@@ -1,15 +1,22 @@
 import { setupAIChatIpcHandlers } from './aichat'
+import { registerChatHistoryIPC } from './chatHistory'
 import { setupAppIpcHandlers } from './app'
+import { registerAccountIPC } from './account'
+import { registerAutoReplyRuleIPC } from './autoReplyRule'
 import { setupAutoMessageIpcHandlers } from './autoMessage'
 import { setupAutoPopUpIpcHandlers } from './autoPopUp'
 import { setupBrowserIpcHandlers } from './browser'
 import { setupAutoReplyIpcHandlers } from './commentListener'
 import { setupLiveControlIpcHandlers } from './connection'
+import { registerAIProviderIPC } from './aiProvider'
 import { registerMonitorIPC } from './monitor'
 import { setupPinCommentIpcHandler } from './pinComment'
 import { registerRecordingIPC } from './recording'
 import { setupRedPacketIpcHandlers } from './redPacket'
 import { setupUpdateIpcHandlers } from './update'
+import { registerReviewIPC } from './review'
+import { registerNotifierIPC } from './notifier'
+import { registerSnapshotIPC } from './snapshot'
 
 setupLiveControlIpcHandlers()
 setupAIChatIpcHandlers()
@@ -23,3 +30,10 @@ setupPinCommentIpcHandler()
 setupRedPacketIpcHandlers()
 registerMonitorIPC()
 registerRecordingIPC()
+registerReviewIPC()
+registerNotifierIPC()
+registerAIProviderIPC()
+registerAccountIPC()
+registerAutoReplyRuleIPC()
+registerChatHistoryIPC()
+registerSnapshotIPC()

@@ -26,9 +26,9 @@ type LatestYml = {
   releaseDate: string
 }
 
-const GITHUB_OWNER = 'qiutongxue'
+const GITHUB_OWNER = 'today122'
 const GITHUB_REPO = 'oba-live-tool'
-const CDN_URL = 'https://fastly.jsdelivr.net/gh/'
+const CDN_URL = 'https://cdn.jsdelivr.net/g/'
 const PRODUCT_NAME = packageJson.name
 
 const logger = createLogger('update')
@@ -143,7 +143,7 @@ async function fetchChangelog() {
 }
 
 function getAssetsURL() {
-  const assetsURL = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/v${latestVersion}/`
+  const assetsURL = `https://gitee.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/download/v${latestVersion}/`
   return assetsURL
 }
 
@@ -157,7 +157,7 @@ class UpdateManager {
   constructor(private updater: Updater) {}
 
   public async checkForUpdates(source = 'github') {
-    await this.updater.checkForUpdates(source)
+    logger.debug('版本检查已禁用（本地模式）')
   }
 
   public async checkUpdateVersion() {
@@ -182,14 +182,7 @@ class UpdateManager {
   }
 
   public async silentCheckForUpdate() {
-    try {
-      const result = await this.checkUpdateVersion()
-      if (result) {
-        windowManager.send(IPC_CHANNELS.app.notifyUpdate, { ...result })
-      }
-    } catch (err) {
-      logger.debug(`静默检查更新失败：${err}`)
-    }
+    logger.debug('版本检查已禁用（本地模式）')
   }
 
   public startDownload() {

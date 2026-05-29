@@ -1,38 +1,62 @@
 import { TrashIcon } from 'lucide-react'
 import AIModelInfo from '@/components/ai-chat/AIModelInfo'
 import { APIKeyDialog } from '@/components/ai-chat/APIKeyDialog'
+import SessionList from '@/components/ai-chat/SessionList'
 import { Button } from '@/components/ui/button'
 import { useAIChatStore } from '@/hooks/useAIChat'
 import ChatBox from './components/ChatBox'
 
 export default function AIChat() {
-  const { messages, clearMessages } = useAIChatStore()
+  const sessions = useAIChatStore(s => s.sessions)
+  const currentSessionId = useAIChatStore(s => s.currentSessionId)
+  const messages = useAIChatStore(s => s.messages)
+  const createSession = useAIChatStore(s => s.createSession)
+  const switchSession = useAIChatStore(s => s.switchSession)
+  const deleteSession = useAIChatStore(s => s.deleteSession)
+  const updateSessionTitle = useAIChatStore(s => s.updateSessionTitle)
+  const clearMessages = useAIChatStore(s => s.clearMessages)
 
   return (
-    <div className="container py-8 space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">AI 助手</h1>
-          <p className="text-muted-foreground mt-2">与 AI 助手进行对话，获取帮助。</p>
+    <div className="flex h-full overflow-hidden">
+      <aside className="w-64 border-r flex-shrink-0">
+        <SessionList
+          sessions={sessions}
+          currentSessionId={currentSessionId}
+          onNewSession={createSession}
+          onSwitchSession={switchSession}
+          onDeleteSession={deleteSession}
+          onRenameSession={updateSessionTitle}
+        />
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex items-center justify-between px-6 py-3 border-b">
+          <div className="flex items-center gap-4">
+            <div>
+              <h1 className="text-xl font-bold tracking-tight">AI 助手</h1>
+              <p className="text-sm text-muted-foreground">与 AI 助手进行对话，获取帮助。</p>
+            </div>
+            <AIModelInfo />
+          </div>
+          <div className="flex items-center gap-2">
+            <APIKeyDialog />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearMessages}
+              disabled={messages.length === 0}
+              className="text-muted-foreground hover:text-destructive"
+            >
+              <TrashIcon className="mr-2 h-4 w-4" />
+              清空对话
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <APIKeyDialog />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={clearMessages}
-            disabled={messages.length === 0}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <TrashIcon className="mr-2 h-4 w-4" />
-            清空对话
-          </Button>
+
+        <div className="flex-1 min-h-0">
+          <ChatBox />
         </div>
       </div>
-
-      <AIModelInfo />
-
-      <ChatBox />
     </div>
   )
 }
