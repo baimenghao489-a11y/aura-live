@@ -16,6 +16,7 @@ import { setupRedPacketIpcHandlers } from './redPacket'
 import { setupUpdateIpcHandlers } from './update'
 import { registerReviewIPC } from './review'
 import { registerNotifierIPC } from './notifier'
+import { registerContentMonitorIPC } from './contentMonitor'
 import { registerSnapshotIPC } from './snapshot'
 
 setupLiveControlIpcHandlers()
@@ -32,6 +33,7 @@ registerMonitorIPC()
 registerRecordingIPC()
 registerReviewIPC()
 registerNotifierIPC()
+registerContentMonitorIPC()
 registerAIProviderIPC()
 registerAccountIPC()
 registerAutoReplyRuleIPC()

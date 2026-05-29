@@ -150,6 +150,17 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.notifier.deleteChannel]: (params: { id: string }) => boolean
   [IPC_CHANNELS.tasks.notifier.getChannelTypes]: () => any[]
 
+  // 内容监测
+  [IPC_CHANNELS.tasks.contentMonitor.getTargets]: () => any[]
+  [IPC_CHANNELS.tasks.contentMonitor.getTargetById]: (params: { id: string }) => any
+  [IPC_CHANNELS.tasks.contentMonitor.addTarget]: (params: { platform: string; authorId: string; authorName: string; avatarUrl?: string; homeUrl?: string; checkIntervalSeconds?: number }) => any
+  [IPC_CHANNELS.tasks.contentMonitor.updateTarget]: (params: { id: string; updates: Record<string, unknown> }) => boolean
+  [IPC_CHANNELS.tasks.contentMonitor.deleteTarget]: (params: { id: string }) => boolean
+  [IPC_CHANNELS.tasks.contentMonitor.getRecords]: (params: { targetId: string; limit?: number; offset?: number }) => any[]
+  [IPC_CHANNELS.tasks.contentMonitor.getRecordCount]: (params: { targetId: string }) => number
+  [IPC_CHANNELS.tasks.contentMonitor.downloadRecord]: (params: { recordId: string; awemeId: string; authorName: string }) => { success: boolean; filePath?: string }
+  [IPC_CHANNELS.tasks.contentMonitor.openFolder]: (params: { filePath: string }) => void
+
   // Updater
   [IPC_CHANNELS.updater.checkUpdate]: () => Promise<
     { latestVersion: string; currentVersion: string; releaseNote?: string } | undefined

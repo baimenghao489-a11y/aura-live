@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon } from 'lucide-react'
+import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon, RssIcon } from 'lucide-react'
 import { abilities, autoReplyPlatforms } from '@/abilities'
 import { useCurrentAutoMessage } from '@/hooks/useAutoMessage'
 import { useCurrentAutoPopUp } from '@/hooks/useAutoPopUp'
@@ -56,6 +56,7 @@ export default function Sidebar() {
         { path: '/monitor', name: '开播监控', icon: <EyeIcon className="w-5 h-5" /> },
         { path: '/monitor/data', name: '直播间数据', icon: <BarChart3Icon className="w-5 h-5" /> },
         { path: '/monitor/history', name: '监控历史', icon: <HistoryIcon className="w-5 h-5" /> },
+        { path: '/monitor/content', name: '内容监测', icon: <RssIcon className="w-5 h-5" /> },
       ],
     },
     {

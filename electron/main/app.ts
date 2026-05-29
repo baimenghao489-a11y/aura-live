@@ -13,6 +13,8 @@ import { createLogger } from './logger'
 import { accountManager } from './managers/AccountManager'
 import { initDatabase, migrateFromJSON } from './database'
 import { monitorManager } from './monitor/MonitorManager'
+import { contentMonitorManager } from './monitor/ContentMonitorManager'
+import { fetchDouyinUserPosts } from './monitor/DouyinContentFetcher'
 import { testAllChannels } from './notifier/NotifierManager'
 
 // const _require = createRequire(import.meta.url)
@@ -144,6 +146,8 @@ app
     initDatabase(userDataPath)
     migrateFromJSON(userDataPath)
     monitorManager.initialize()
+    contentMonitorManager.registerPlatform('douyin', fetchDouyinUserPosts)
+    contentMonitorManager.initialize()
   })
   .then(() => providerService.initialize())
   .then(createWindow)

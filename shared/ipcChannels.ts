@@ -89,6 +89,18 @@ export const IPC_CHANNELS = {
       deleteChannel: 'tasks:notifier:deleteChannel',
       getChannelTypes: 'tasks:notifier:getChannelTypes',
     },
+    // 内容监测
+    contentMonitor: {
+      getTargets: 'tasks:contentMonitor:getTargets',
+      getTargetById: 'tasks:contentMonitor:getTargetById',
+      addTarget: 'tasks:contentMonitor:addTarget',
+      updateTarget: 'tasks:contentMonitor:updateTarget',
+      deleteTarget: 'tasks:contentMonitor:deleteTarget',
+      getRecords: 'tasks:contentMonitor:getRecords',
+      getRecordCount: 'tasks:contentMonitor:getRecordCount',
+      downloadRecord: 'tasks:contentMonitor:downloadRecord',
+      openFolder: 'tasks:contentMonitor:openFolder',
+    },
   },
   recording: {
     getRecordingsByTarget: 'recording:getRecordingsByTarget',

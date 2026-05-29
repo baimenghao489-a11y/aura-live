@@ -299,6 +299,44 @@ function createTables(sqlite: Database.Database) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_sessions_type_time ON chat_sessions(type, updated_at);
+
+    CREATE TABLE IF NOT EXISTS content_monitor_targets (
+      id TEXT PRIMARY KEY,
+      platform TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      avatar_url TEXT,
+      home_url TEXT,
+      check_interval_seconds INTEGER NOT NULL DEFAULT 300,
+      is_enabled INTEGER NOT NULL DEFAULT 1,
+      last_check_at INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_cmt_platform_author ON content_monitor_targets(platform, author_id);
+
+    CREATE TABLE IF NOT EXISTS content_monitor_records (
+      id TEXT PRIMARY KEY,
+      target_id TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      content_id TEXT NOT NULL,
+      content_type TEXT,
+      title TEXT,
+      description TEXT,
+      content_url TEXT,
+      pic_url TEXT,
+      download_url TEXT,
+      is_downloaded INTEGER NOT NULL DEFAULT 0,
+      published_at INTEGER,
+      is_notified INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_cmr_target_time ON content_monitor_records(target_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_cmr_content_uniq ON content_monitor_records(target_id, content_id);
   `)
 
   logger.info('数据库表创建完成')
@@ -336,6 +374,49 @@ function migrateDatabase(sqlite: Database.Database) {
 
     logger.info('chat_histories 表迁移完成')
   }
+
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS content_monitor_targets (
+      id TEXT PRIMARY KEY,
+      platform TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      avatar_url TEXT,
+      home_url TEXT,
+      check_interval_seconds INTEGER NOT NULL DEFAULT 300,
+      is_enabled INTEGER NOT NULL DEFAULT 1,
+      last_check_at INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_cmt_platform_author ON content_monitor_targets(platform, author_id);
+    CREATE TABLE IF NOT EXISTS content_monitor_records (
+      id TEXT PRIMARY KEY,
+      target_id TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      author_id TEXT NOT NULL,
+      author_name TEXT NOT NULL,
+      content_id TEXT NOT NULL,
+      content_type TEXT,
+      title TEXT,
+      description TEXT,
+      content_url TEXT,
+      pic_url TEXT,
+      download_url TEXT,
+      is_downloaded INTEGER NOT NULL DEFAULT 0,
+      published_at INTEGER,
+      is_notified INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_cmr_target_time ON content_monitor_records(target_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_cmr_content_uniq ON content_monitor_records(target_id, content_id);
+  `)
+
+  // 兼容已有数据库：新增 download_url 和 is_downloaded 列
+  try { sqlite.exec(`ALTER TABLE content_monitor_records ADD COLUMN download_url TEXT`) } catch {}
+  try { sqlite.exec(`ALTER TABLE content_monitor_records ADD COLUMN is_downloaded INTEGER NOT NULL DEFAULT 0`) } catch {}
+  // 重置旧数据标记（之前 bug 导致新记录被错误标记为已下载）
+  sqlite.exec(`UPDATE content_monitor_records SET is_downloaded = 0 WHERE is_downloaded = 1`)
 
   logger.info('数据库迁移完成')
 }

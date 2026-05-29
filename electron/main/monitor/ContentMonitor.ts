@@ -8,6 +8,7 @@ export interface ContentItem {
   description?: string
   url?: string
   picUrl?: string
+  downloadUrl?: string
   timestamp?: number
   authorName?: string
   authorId?: string

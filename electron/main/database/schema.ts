@@ -259,3 +259,41 @@ export const notifyChannels = sqliteTable('notify_channels', {
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 })
+
+export const contentMonitorTargets = sqliteTable('content_monitor_targets', {
+  id: text('id').primaryKey(),
+  platform: text('platform').notNull(),
+  authorId: text('author_id').notNull(),
+  authorName: text('author_name').notNull(),
+  avatarUrl: text('avatar_url'),
+  homeUrl: text('home_url'),
+  checkIntervalSeconds: integer('check_interval_seconds').notNull().default(300),
+  isEnabled: integer('is_enabled').notNull().default(1),
+  lastCheckAt: integer('last_check_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (table) => [
+  uniqueIndex('idx_cmt_platform_author').on(table.platform, table.authorId),
+])
+
+export const contentMonitorRecords = sqliteTable('content_monitor_records', {
+  id: text('id').primaryKey(),
+  targetId: text('target_id').notNull(),
+  platform: text('platform').notNull(),
+  authorId: text('author_id').notNull(),
+  authorName: text('author_name').notNull(),
+  contentId: text('content_id').notNull(),
+  contentType: text('content_type'),
+  title: text('title'),
+  description: text('description'),
+  contentUrl: text('content_url'),
+  picUrl: text('pic_url'),
+  downloadUrl: text('download_url'),
+  isDownloaded: integer('is_downloaded').notNull().default(0),
+  publishedAt: integer('published_at'),
+  isNotified: integer('is_notified').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+}, (table) => [
+  index('idx_cmr_target_time').on(table.targetId, table.createdAt),
+  index('idx_cmr_content_uniq').on(table.targetId, table.contentId),
+])
