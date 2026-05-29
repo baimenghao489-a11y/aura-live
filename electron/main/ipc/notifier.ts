@@ -1,6 +1,6 @@
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { typedIpcMainHandle } from '#/utils'
-import { notifyAll, testChannel, getChannelTypes } from '#/notifier/NotifierManager'
+import { notifyAll, testChannel, testAllChannels, getChannelTypes } from '#/notifier/NotifierManager'
 import { notifyChannelDao } from '#/database'
 
 export function registerNotifierIPC() {
@@ -15,6 +15,13 @@ export function registerNotifierIPC() {
     IPC_CHANNELS.tasks.notifier.test,
     async (_, { channelId }: { channelId: string }) => {
       return testChannel(channelId)
+    },
+  )
+
+  typedIpcMainHandle(
+    IPC_CHANNELS.tasks.notifier.testAll,
+    async () => {
+      return testAllChannels()
     },
   )
 

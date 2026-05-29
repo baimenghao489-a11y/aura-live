@@ -82,6 +82,7 @@ export const IPC_CHANNELS = {
     notifier: {
       send: 'tasks:notifier:send',
       test: 'tasks:notifier:test',
+      testAll: 'tasks:notifier:testAll',
       getChannels: 'tasks:notifier:getChannels',
       addChannel: 'tasks:notifier:addChannel',
       updateChannel: 'tasks:notifier:updateChannel',

@@ -46,6 +46,7 @@ interface AIChatStore {
   setMessages: (messages: ChatMessage[]) => void
   setStatus: (status: Status) => void
   clearMessages: () => Promise<void>
+  persistAssistantMessage: () => Promise<void>
   autoScroll: boolean
   setAutoScroll: (value: boolean) => void
 }
@@ -309,6 +310,30 @@ export const useAIChatStore = create<AIChatStore>()(
           await window.ipcRenderer.invoke(IPC_CHANNELS.chatHistory.clearHistoryBySessionId, sessionId)
         } catch (err) {
           console.error('Failed to clear chat history:', err)
+        }
+      },
+
+      persistAssistantMessage: async () => {
+        const state = useAIChatStore.getState()
+        const sessionId = state.currentSessionId
+        if (!sessionId) return
+        const messages = state.messagesBySession[sessionId]
+        if (!messages || messages.length === 0) return
+        const last = messages[messages.length - 1]
+        if (last.role !== 'assistant') return
+
+        try {
+          await window.ipcRenderer.invoke(IPC_CHANNELS.chatHistory.insertMessage, {
+            sessionId,
+            type: 'chat',
+            role: 'assistant',
+            content: last.content,
+            provider: null,
+            model: null,
+            tokenUsed: null,
+          })
+        } catch (err) {
+          console.error('Failed to persist assistant message:', err)
         }
       },
 

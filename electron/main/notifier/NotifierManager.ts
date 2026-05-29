@@ -1,5 +1,5 @@
 import { createLogger } from '#/logger'
-import { notifyChannelDao, liveReviewDao } from '#/database'
+import { notifyChannelDao } from '#/database'
 import { BaseChannel, type NotifyPayload, type NotifyResult } from './channels/BaseChannel'
 import { WechatBotChannel } from './channels/WechatBotChannel'
 import { FeishuBotChannel } from './channels/FeishuBotChannel'
@@ -7,8 +7,23 @@ import { DingtalkChannel } from './channels/DingtalkChannel'
 import { TelegramChannel } from './channels/TelegramChannel'
 import { EmailChannel } from './channels/EmailChannel'
 import { CustomWebhookChannel } from './channels/CustomWebhookChannel'
+import { ServerChanTurboChannel } from './channels/ServerChanTurboChannel'
+import { WecomAppsChannel } from './channels/WecomAppsChannel'
+import { BarkChannel } from './channels/BarkChannel'
 
 const logger = createLogger('Notifier')
+
+const channelRegistry: Record<string, new (id: string, name: string, config: Record<string, string>) => BaseChannel> = {
+  wechat_bot: WechatBotChannel,
+  feishu_bot: FeishuBotChannel,
+  dingtalk_bot: DingtalkChannel,
+  telegram_bot: TelegramChannel,
+  email: EmailChannel,
+  custom_webhook: CustomWebhookChannel,
+  server_chan_turbo: ServerChanTurboChannel,
+  wecom_app: WecomAppsChannel,
+  bark: BarkChannel,
+}
 
 function createChannel(channelData: {
   id: string
@@ -17,23 +32,12 @@ function createChannel(channelData: {
   config: Record<string, string>
 }): BaseChannel | null {
   const { id, name, channelType, config } = channelData
-  switch (channelType) {
-    case 'wechat_bot':
-      return new WechatBotChannel(id, name, config)
-    case 'feishu_bot':
-      return new FeishuBotChannel(id, name, config)
-    case 'dingtalk_bot':
-      return new DingtalkChannel(id, name, config)
-    case 'telegram_bot':
-      return new TelegramChannel(id, name, config)
-    case 'email':
-      return new EmailChannel(id, name, config)
-    case 'custom_webhook':
-      return new CustomWebhookChannel(id, name, config)
-    default:
-      logger.warn(`未知渠道类型: ${channelType}`)
-      return null
+  const ChannelClass = channelRegistry[channelType]
+  if (!ChannelClass) {
+    logger.warn(`未知渠道类型: ${channelType}`)
+    return null
   }
+  return new ChannelClass(id, name, config)
 }
 
 export function buildNotifyPayload(
@@ -89,9 +93,39 @@ export async function testChannel(channelId: string): Promise<NotifyResult> {
     return { success: false, channelId, channelName: '未知', error: '渠道不存在' }
   }
 
+  return testSingleChannel(ch)
+}
+
+export async function testAllChannels(): Promise<NotifyResult[]> {
+  const channels = notifyChannelDao.getEnabledChannels()
+  if (channels.length === 0) {
+    logger.info('没有启用的通知渠道，跳过启动测试')
+    return []
+  }
+
+  logger.info(`开始测试所有已启用通知渠道 (${channels.length} 个)`)
+  const results: NotifyResult[] = []
+
+  for (const ch of channels) {
+    const result = await testSingleChannel(ch)
+    results.push(result)
+  }
+
+  const successCount = results.filter(r => r.success).length
+  logger.info(`渠道测试完成: ${successCount}/${results.length} 个成功`)
+
+  return results
+}
+
+async function testSingleChannel(ch: {
+  id: string
+  name: string
+  channelType: string
+  config: Record<string, string>
+}): Promise<NotifyResult> {
   const channel = createChannel(ch)
   if (!channel) {
-    return { success: false, channelId, channelName: ch.name, error: '不支持的渠道类型' }
+    return { success: false, channelId: ch.id, channelName: ch.name, error: '不支持的渠道类型' }
   }
 
   const testPayload: NotifyPayload = {
@@ -122,6 +156,15 @@ export async function getChannelTypes(): Promise<{ value: string; label: string;
       ],
     },
     {
+      value: 'wecom_app',
+      label: '企业微信自建应用',
+      configFields: [
+        { key: 'corpId', label: '企业 ID (corpid)', placeholder: 'ww1234567890abcdef', required: true },
+        { key: 'agentId', label: '应用 ID (agentid)', placeholder: '1000001', required: true },
+        { key: 'corpSecret', label: '应用 Secret (corpsecret)', placeholder: 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxx', required: true },
+      ],
+    },
+    {
       value: 'feishu_bot',
       label: '飞书群机器人',
       configFields: [
@@ -142,6 +185,21 @@ export async function getChannelTypes(): Promise<{ value: string; label: string;
       configFields: [
         { key: 'botToken', label: 'Bot Token', placeholder: '123456:ABC-DEF1234...', required: true },
         { key: 'chatId', label: 'Chat ID', placeholder: '-1001234567890', required: true },
+      ],
+    },
+    {
+      value: 'server_chan_turbo',
+      label: 'Server酱 Turbo',
+      configFields: [
+        { key: 'sendKey', label: 'SendKey', placeholder: '请从 https://sct.ftqq.com 获取', required: true },
+      ],
+    },
+    {
+      value: 'bark',
+      label: 'Bark (iOS推送)',
+      configFields: [
+        { key: 'key', label: 'Bark Key', placeholder: '从 Bark App 中获取的设备Key', required: true },
+        { key: 'serverUrl', label: '服务器地址 (选填)', placeholder: 'https://api.day.app', required: false },
       ],
     },
     {

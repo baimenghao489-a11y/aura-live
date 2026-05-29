@@ -143,6 +143,7 @@ export interface IpcChannels {
   // 通知推送
   [IPC_CHANNELS.tasks.notifier.send]: (params: { payload: any }) => any[]
   [IPC_CHANNELS.tasks.notifier.test]: (params: { channelId: string }) => any
+  [IPC_CHANNELS.tasks.notifier.testAll]: () => any[]
   [IPC_CHANNELS.tasks.notifier.getChannels]: () => any[]
   [IPC_CHANNELS.tasks.notifier.addChannel]: (params: { name: string; channelType: string; config: Record<string, string> }) => any
   [IPC_CHANNELS.tasks.notifier.updateChannel]: (params: { id: string; updates: Record<string, unknown> }) => boolean

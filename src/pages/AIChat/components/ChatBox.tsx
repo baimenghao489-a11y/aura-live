@@ -4,7 +4,10 @@ import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { LoadingIcon } from '@/components/icons/loading'
 import { Card, CardContent } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { type ChatMessage, useAIChatStore } from '@/hooks/useAIChat'
+import {
+  type ChatMessage,
+  useAIChatStore,
+} from '@/hooks/useAIChat'
 import { useAIProvider } from '@/hooks/useAIProvider'
 import ChatInput from './ChatInput'
 import { Message } from './Message'
@@ -24,6 +27,7 @@ const useChatMessaging = () => {
     tryToHandleEmptyMessage,
     autoScroll,
     setAutoScroll,
+    persistAssistantMessage,
   } = useAIChatStore()
 
   // 从 useAIProvider 获取配置
@@ -62,6 +66,7 @@ const useChatMessaging = () => {
         result => {
           if ('done' in result && result.done) {
             cleanup()
+            persistAssistantMessage()
             resolve()
           } else if ('chunk' in result && result.chunk) {
             handleStreamMessage({ chunk: result.chunk, type: result.type })

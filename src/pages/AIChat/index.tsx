@@ -1,4 +1,5 @@
 import { TrashIcon } from 'lucide-react'
+import { useEffect } from 'react'
 import AIModelInfo from '@/components/ai-chat/AIModelInfo'
 import { APIKeyDialog } from '@/components/ai-chat/APIKeyDialog'
 import SessionList from '@/components/ai-chat/SessionList'
@@ -8,6 +9,7 @@ import ChatBox from './components/ChatBox'
 
 export default function AIChat() {
   const sessions = useAIChatStore(s => s.sessions)
+  const loaded = useAIChatStore(s => s.loaded)
   const currentSessionId = useAIChatStore(s => s.currentSessionId)
   const messages = useAIChatStore(s => s.messages)
   const createSession = useAIChatStore(s => s.createSession)
@@ -15,6 +17,26 @@ export default function AIChat() {
   const deleteSession = useAIChatStore(s => s.deleteSession)
   const updateSessionTitle = useAIChatStore(s => s.updateSessionTitle)
   const clearMessages = useAIChatStore(s => s.clearMessages)
+  const loadSessions = useAIChatStore(s => s.loadSessions)
+  const loadSessionMessages = useAIChatStore(s => s.loadSessionMessages)
+
+  useEffect(() => {
+    if (!loaded) {
+      loadSessions()
+    }
+  }, [loaded, loadSessions])
+
+  useEffect(() => {
+    if (loaded && sessions.length > 0 && !currentSessionId) {
+      switchSession(sessions[0].id)
+    }
+  }, [loaded, sessions, currentSessionId, switchSession])
+
+  useEffect(() => {
+    if (currentSessionId && !useAIChatStore.getState().messagesBySession[currentSessionId]) {
+      loadSessionMessages(currentSessionId)
+    }
+  }, [currentSessionId, loadSessionMessages])
 
   return (
     <div className="flex h-full overflow-hidden">

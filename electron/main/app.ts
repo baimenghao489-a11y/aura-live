@@ -13,6 +13,7 @@ import { createLogger } from './logger'
 import { accountManager } from './managers/AccountManager'
 import { initDatabase, migrateFromJSON } from './database'
 import { monitorManager } from './monitor/MonitorManager'
+import { testAllChannels } from './notifier/NotifierManager'
 
 // const _require = createRequire(import.meta.url)
 
@@ -146,6 +147,11 @@ app
   })
   .then(() => providerService.initialize())
   .then(createWindow)
+  .then(() => {
+    setTimeout(() => {
+      testAllChannels()
+    }, 10000)
+  })
 
 app.on('window-all-closed', async () => {
   win = null
