@@ -1,7 +1,7 @@
 import { Result } from '@praha/byethrow'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { accountManager } from '#/managers/AccountManager'
-import { typedIpcMainHandle } from '#/utils/ipc'
+import { typedIpcMainHandle } from '#/utils'
 
 const TASK_TYPE = 'pin-comment'
 
