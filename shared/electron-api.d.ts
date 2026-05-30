@@ -138,7 +138,17 @@ export interface IpcChannels {
   // 直播回顾
   [IPC_CHANNELS.tasks.review.generate]: (params: { historyId: string; aiConfig: { apiKey: string; provider: string; model: string; customBaseURL?: string } }) => Promise<{ success: boolean; review?: any; error?: string }>
   [IPC_CHANNELS.tasks.review.getReview]: (params: { historyId: string }) => any
+  [IPC_CHANNELS.tasks.review.getReviewById]: (reviewId: string) => any
   [IPC_CHANNELS.tasks.review.getReviewsByTarget]: (params: { targetId: string }) => any[]
+
+  // 视频分析任务
+  [IPC_CHANNELS.tasks.videoTask.create]: (params: { recordingId: string; fileId?: string; historyId?: string; targetId?: string; mode: 'data_only' | 'video_full' }) => any
+  [IPC_CHANNELS.tasks.videoTask.getAll]: () => any[]
+  [IPC_CHANNELS.tasks.videoTask.getByRecordingId]: (recordingId: string) => any[]
+  [IPC_CHANNELS.tasks.videoTask.getByHistoryId]: (historyId: string) => any[]
+  [IPC_CHANNELS.tasks.videoTask.getByFileId]: (fileId: string) => any[]
+  [IPC_CHANNELS.tasks.videoTask.delete]: (taskId: string) => boolean
+  [IPC_CHANNELS.tasks.videoTask.taskStatus]: (task: any) => void
 
   // 通知推送
   [IPC_CHANNELS.tasks.notifier.send]: (params: { payload: any }) => any[]

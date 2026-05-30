@@ -27,6 +27,13 @@ export function registerReviewIPC() {
   )
 
   typedIpcMainHandle(
+    IPC_CHANNELS.tasks.review.getReviewById,
+    async (_event, reviewId: string) => {
+      return liveReviewDao.getReviewById(reviewId)
+    },
+  )
+
+  typedIpcMainHandle(
     IPC_CHANNELS.tasks.review.getReviewsByTarget,
     async (_, { targetId }: { targetId: string }) => {
       return liveReviewDao.getReviewsByTargetId(targetId)

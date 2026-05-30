@@ -418,6 +418,29 @@ function migrateDatabase(sqlite: Database.Database) {
   // 重置旧数据标记（之前 bug 导致新记录被错误标记为已下载）
   sqlite.exec(`UPDATE content_monitor_records SET is_downloaded = 0 WHERE is_downloaded = 1`)
 
+  // 兼容已有数据库：新增 video_tasks 表
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS video_tasks (
+      id TEXT PRIMARY KEY,
+      recording_id TEXT NOT NULL,
+      file_id TEXT,
+      history_id TEXT,
+      target_id TEXT,
+      mode TEXT NOT NULL DEFAULT 'data_only',
+      status TEXT NOT NULL DEFAULT 'pending',
+      progress INTEGER NOT NULL DEFAULT 0,
+      error_message TEXT,
+      review_id TEXT,
+      started_at INTEGER,
+      completed_at INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_vt_recording ON video_tasks(recording_id);
+    CREATE INDEX IF NOT EXISTS idx_vt_history ON video_tasks(history_id);
+    CREATE INDEX IF NOT EXISTS idx_vt_status ON video_tasks(status);
+  `)
+
   logger.info('数据库迁移完成')
 }
 

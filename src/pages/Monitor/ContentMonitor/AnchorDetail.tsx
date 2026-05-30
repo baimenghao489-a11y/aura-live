@@ -1,7 +1,8 @@
-import { ArrowLeftIcon, DownloadIcon, ExternalLinkIcon, Loader2Icon, Trash2Icon } from 'lucide-react'
+import { ArrowLeftIcon, CheckCircle2Icon, DownloadIcon, ExternalLinkIcon, Loader2Icon, SparklesIcon, Trash2Icon, XCircleIcon, VideoIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -40,12 +41,27 @@ export default function AnchorDetail() {
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(false)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [analyzingId, setAnalyzingId] = useState<string | null>(null)
+  const [analysisTasks, setAnalysisTasks] = useState<Record<string, VideoTaskData>>({})
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
   useEffect(() => {
     loadRecords(0)
   }, [id])
+
+  useEffect(() => {
+    const unsub = window.ipcRenderer.on(IPC_CHANNELS.tasks.videoTask.taskStatus, (task: VideoTaskData) => {
+      setAnalysisTasks(prev => {
+        const contentId = Object.entries(prev).find(([, t]) => t.id === task.id)?.[0]
+        if (contentId) {
+          return { ...prev, [contentId]: task }
+        }
+        return prev
+      })
+    })
+    return () => { unsub?.() }
+  }, [])
 
   async function loadRecords(offset: number) {
     if (!id) return
@@ -58,6 +74,23 @@ export default function AnchorDetail() {
       if (Array.isArray(recordsData)) setRecords(recordsData)
       setTotal(typeof count === 'number' ? count : 0)
       setPage(Math.floor(offset / PAGE_SIZE))
+
+      if (Array.isArray(recordsData) && recordsData.length > 0) {
+        const taskPromises = recordsData
+          .filter(r => r.contentId)
+          .map(async (r) => {
+            try {
+              const tasks: VideoTaskData[] = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.videoTask.getByFileId, r.contentId)
+              return tasks.length > 0 ? { contentId: r.contentId, task: tasks[0] } : null
+            } catch { return null }
+          })
+        const results = await Promise.all(taskPromises)
+        const taskMap: Record<string, VideoTaskData> = {}
+        for (const result of results) {
+          if (result) { taskMap[result.contentId] = result.task }
+        }
+        setAnalysisTasks(taskMap)
+      }
     } catch (err) {
       console.error('Failed to load records:', err)
     }
@@ -84,6 +117,24 @@ export default function AnchorDetail() {
       toast.error('下载异常')
     }
     setDownloadingId(null)
+  }
+
+  async function handleStartAnalysis(record: ContentMonitorRecord) {
+    if (!record.contentId) return
+    setAnalyzingId(record.id)
+    try {
+      const task: any = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.videoTask.create, {
+        recordingId: record.contentId,
+        fileId: record.contentId,
+        targetId: id,
+        mode: 'video_full',
+      })
+      setAnalysisTasks(prev => ({ ...prev, [record.contentId!]: task }))
+      toast.success('视频分析已启动，可在分析详情页查看进度')
+    } catch {
+      toast.error('启动分析失败')
+    }
+    setAnalyzingId(null)
   }
 
   if (!target) {
@@ -174,7 +225,66 @@ export default function AnchorDetail() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center flex-shrink-0">
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    {record.contentId && analysisTasks[record.contentId] && (
+                      (() => {
+                        const task = analysisTasks[record.contentId]
+                        if (task.status === 'done') {
+                          return (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-xs px-2"
+                              onClick={() => navigate(`/monitor/content/analysis/${record.contentId}`)}
+                            >
+                              <CheckCircle2Icon className="h-3.5 w-3.5 mr-1 text-green-500" />
+                              分析详情
+                            </Button>
+                          )
+                        }
+                        if (task.status === 'processing') {
+                          return (
+                            <Badge variant="outline" className="text-blue-500 border-blue-500/50 bg-blue-500/5 text-xs h-6 gap-1 whitespace-nowrap">
+                              <Loader2Icon className="h-3 w-3 animate-spin" />
+                              分析中
+                            </Badge>
+                          )
+                        }
+                        if (task.status === 'failed') {
+                          return (
+                            <Badge variant="outline" className="text-red-500 border-red-500/50 bg-red-500/5 text-xs h-6 gap-1 whitespace-nowrap">
+                              <XCircleIcon className="h-3 w-3" />
+                              失败
+                            </Badge>
+                          )
+                        }
+                        if (task.status === 'pending') {
+                          return (
+                            <Badge variant="outline" className="text-muted-foreground text-xs h-6 gap-1 whitespace-nowrap">
+                              <Loader2Icon className="h-3 w-3 animate-spin" />
+                              等待中
+                            </Badge>
+                          )
+                        }
+                        return null
+                      })()
+                    )}
+                    {record.contentId && !analysisTasks[record.contentId] && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs px-2"
+                        title="视频分析"
+                        onClick={() => handleStartAnalysis(record)}
+                        disabled={analyzingId === record.id}
+                      >
+                        {analyzingId === record.id ? (
+                          <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <VideoIcon className="h-3.5 w-3.5" />
+                        )}
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"

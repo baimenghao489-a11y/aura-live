@@ -445,3 +445,20 @@ declare interface RecordingConfig {
   format: 'flv' | 'mp4' | 'ts'
   quality: 'best' | 'medium' | 'low'
 }
+
+declare interface VideoTaskData {
+  id: string
+  recordingId: string
+  fileId: string | null
+  historyId: string | null
+  targetId: string | null
+  mode: 'data_only' | 'video_full'
+  status: 'pending' | 'processing' | 'done' | 'failed'
+  progress: number
+  errorMessage: string | null
+  reviewId: string | null
+  startedAt: number | null
+  completedAt: number | null
+  createdAt: number
+  updatedAt: number
+}

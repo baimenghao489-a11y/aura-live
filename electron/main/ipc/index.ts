@@ -15,6 +15,7 @@ import { registerRecordingIPC } from './recording'
 import { setupRedPacketIpcHandlers } from './redPacket'
 import { setupUpdateIpcHandlers } from './update'
 import { registerReviewIPC } from './review'
+import { registerVideoTaskIPC } from './videoTask'
 import { registerNotifierIPC } from './notifier'
 import { registerContentMonitorIPC } from './contentMonitor'
 import { registerSnapshotIPC } from './snapshot'
@@ -32,6 +33,7 @@ setupRedPacketIpcHandlers()
 registerMonitorIPC()
 registerRecordingIPC()
 registerReviewIPC()
+registerVideoTaskIPC()
 registerNotifierIPC()
 registerContentMonitorIPC()
 registerAIProviderIPC()

@@ -6,11 +6,11 @@ import { BrowserSetting } from '@/pages/SettingsPage/components/BrowserSetting'
 import { DevSetting } from '@/pages/SettingsPage/components/DevSetting'
 import { OtherSetting } from '@/pages/SettingsPage/components/OtherSetting'
 import { UpdateSetting } from '@/pages/SettingsPage/components/UpdateSetting'
+import ModelSetting from '@/pages/SettingsPage/components/ModelSetting'
 
 export default function Settings() {
   const location = useLocation()
 
-  // 处理锚点定位（因为是路由是 Hash 模式，无法自动处理锚点定位）
   useEffect(() => {
     const hash = location.hash
     if (hash) {
@@ -28,6 +28,9 @@ export default function Settings() {
 
       <div className="space-y-8">
         <BrowserSetting />
+        <div id="model">
+          <ModelSetting />
+        </div>
         <UpdateSetting />
         <AccountSetting />
         <DevSetting />

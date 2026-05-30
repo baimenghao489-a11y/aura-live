@@ -297,3 +297,24 @@ export const contentMonitorRecords = sqliteTable('content_monitor_records', {
   index('idx_cmr_target_time').on(table.targetId, table.createdAt),
   index('idx_cmr_content_uniq').on(table.targetId, table.contentId),
 ])
+
+export const videoTasks = sqliteTable('video_tasks', {
+  id: text('id').primaryKey(),
+  recordingId: text('recording_id').notNull(),
+  fileId: text('file_id'),
+  historyId: text('history_id'),
+  targetId: text('target_id'),
+  mode: text('mode').notNull().default('data_only'),
+  status: text('status').notNull().default('pending'),
+  progress: integer('progress').notNull().default(0),
+  errorMessage: text('error_message'),
+  reviewId: text('review_id'),
+  startedAt: integer('started_at'),
+  completedAt: integer('completed_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (table) => [
+  index('idx_vt_recording').on(table.recordingId),
+  index('idx_vt_history').on(table.historyId),
+  index('idx_vt_status').on(table.status),
+])

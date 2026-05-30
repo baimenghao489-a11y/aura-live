@@ -76,7 +76,18 @@ export const IPC_CHANNELS = {
     review: {
       generate: 'tasks:review:generate',
       getReview: 'tasks:review:getReview',
+      getReviewById: 'tasks:review:getReviewById',
       getReviewsByTarget: 'tasks:review:getReviewsByTarget',
+    },
+    // 视频分析任务
+    videoTask: {
+      create: 'tasks:videoTask:create',
+      getAll: 'tasks:videoTask:getAll',
+      getByRecordingId: 'tasks:videoTask:getByRecordingId',
+      getByHistoryId: 'tasks:videoTask:getByHistoryId',
+      getByFileId: 'tasks:videoTask:getByFileId',
+      delete: 'tasks:videoTask:delete',
+      taskStatus: 'tasks:videoTask:taskStatus',
     },
     // 通知推送
     notifier: {

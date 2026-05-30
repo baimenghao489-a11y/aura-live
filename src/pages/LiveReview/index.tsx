@@ -1,8 +1,9 @@
-import { ArrowLeftIcon, SparklesIcon, BarChart3Icon, LightbulbIcon, SendIcon } from 'lucide-react'
+import { ArrowLeftIcon, SparklesIcon, BarChart3Icon, LightbulbIcon, SendIcon, VideoIcon, Loader2Icon, CheckCircle2Icon, ClockIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { Title } from '@/components/common/Title'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMonitorStore } from '@/hooks/useMonitor'
 import { useAIProvider } from '@/hooks/useAIProvider'
+import VideoAnalysisView from './VideoAnalysisView'
 
 const platformLabels: Record<MonitorPlatform, string> = {
   douyin: '抖音', buyin: '巨量百应', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
@@ -38,13 +40,34 @@ export default function LiveReview() {
   const [review, setReview] = useState<any>(null)
   const [generating, setGenerating] = useState(false)
   const [generateError, setGenerateError] = useState('')
+  const [videoTasks, setVideoTasks] = useState<VideoTaskData[]>([])
+  const [reviewMap, setReviewMap] = useState<Record<string, any>>({})
 
   useEffect(() => {
     if (!historyId) return
-    window.ipcRenderer.invoke('tasks:review:getReview' as any, { historyId }).then((r: any) => {
+    window.ipcRenderer.invoke(IPC_CHANNELS.tasks.review.getReview, { historyId }).then((r: any) => {
       if (r) setReview(r)
     }).catch(() => {})
+    loadVideoTasks()
   }, [historyId])
+
+  async function loadVideoTasks() {
+    if (!historyId) return
+    try {
+      const tasks: VideoTaskData[] = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.videoTask.getByHistoryId, historyId)
+      setVideoTasks(tasks)
+      const reviews: Record<string, any> = {}
+      for (const task of tasks) {
+        if (task.reviewId) {
+          try {
+            const r = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.review.getReviewById, task.reviewId)
+            if (r) reviews[task.id] = r
+          } catch {}
+        }
+      }
+      setReviewMap(reviews)
+    } catch {}
+  }
 
   if (!record) {
     return (
@@ -187,6 +210,16 @@ export default function LiveReview() {
             <TabsTrigger value="highlights">
               <LightbulbIcon className="h-4 w-4" />
               高光片段
+            </TabsTrigger>
+            <TabsTrigger value="video" disabled={videoTasks.length === 0}>
+              <VideoIcon className="h-4 w-4" />
+              视频分析
+              {videoTasks.some(t => t.status === 'processing') && (
+                <Loader2Icon className="h-3 w-3 ml-1 animate-spin" />
+              )}
+              {videoTasks.some(t => t.status === 'done') && (
+                <CheckCircle2Icon className="h-3 w-3 ml-1 text-green-500" />
+              )}
             </TabsTrigger>
           </TabsList>
 
@@ -350,6 +383,71 @@ export default function LiveReview() {
                 </div>
               )
             })()}
+          </TabsContent>
+
+          <TabsContent value="video" className="mt-4 space-y-4">
+            {videoTasks.length === 0 ? (
+              <Card>
+                <CardContent className="py-8 text-center text-muted-foreground">
+                  暂无视频分析任务
+                </CardContent>
+              </Card>
+            ) : (
+              videoTasks.map(task => {
+                const taskReview = reviewMap[task.id]
+                let notesData = null
+                let summaryJson = ''
+                if (taskReview?.notes) {
+                  try { notesData = JSON.parse(taskReview.notes) } catch {}
+                }
+                if (taskReview?.summaryJson) {
+                  summaryJson = taskReview.summaryJson
+                }
+                return (
+                  <Card key={task.id}>
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="text-sm font-medium flex items-center gap-2">
+                          <VideoIcon className="h-4 w-4" />
+                          {task.mode === 'video_full' ? '视频+数据复盘' : '仅数据复盘'}
+                        </CardTitle>
+                        {task.status === 'done' && (
+                          <Badge className="bg-green-500/10 text-green-600 border-green-500/30">
+                            <CheckCircle2Icon className="h-3 w-3 mr-1" />
+                            已完成
+                          </Badge>
+                        )}
+                        {task.status === 'processing' && (
+                          <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/30">
+                            <Loader2Icon className="h-3 w-3 mr-1 animate-spin" />
+                            分析中
+                          </Badge>
+                        )}
+                        {task.status === 'failed' && (
+                          <Badge className="bg-red-500/10 text-red-600 border-red-500/30">
+                            <ClockIcon className="h-3 w-3 mr-1" />
+                            失败
+                          </Badge>
+                        )}
+                        {task.status === 'pending' && (
+                          <Badge variant="outline" className="text-muted-foreground">
+                            <ClockIcon className="h-3 w-3 mr-1" />
+                            等待中
+                          </Badge>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <VideoAnalysisView
+                        task={task}
+                        summaryJson={summaryJson}
+                        notesData={notesData}
+                      />
+                    </CardContent>
+                  </Card>
+                )
+              })
+            )}
           </TabsContent>
         </Tabs>
       )}

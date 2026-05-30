@@ -70,6 +70,7 @@ export default function Sidebar() {
       name: '系统设置',
       items: [
         { path: '/settings', name: '应用设置', icon: <CarbonSettings className="w-5 h-5" /> },
+        { path: '/settings#model', name: '模型配置', icon: <CarbonIbmWatsonTextToSpeech className="w-5 h-5" /> },
         { path: '/settings/notify', name: '通知渠道', icon: <BellIcon className="w-5 h-5" /> },
       ],
     },

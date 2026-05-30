@@ -1,7 +1,12 @@
 import { createLogger } from '#/logger'
 import { ContentMonitor, type ContentItem, type ContentMonitorConfig } from './ContentMonitor'
 import * as contentMonitorDao from '#/database/dao/contentMonitorDao'
-import { notifyAll, buildNotifyPayload } from '#/notifier/NotifierManager'
+import { buildNotifyPayload, notifyAll } from '#/notifier/NotifierManager'
+import { downloadDouyinVideo } from './DouyinContentFetcher'
+import { VideoAnalysisService } from '#/services/VideoAnalysisService'
+import { videoTaskDao } from '#/database'
+import { decrypt } from '#/utils'
+import * as aiProviderConfigDao from '#/database/dao/aiProviderConfigDao'
 
 const logger = createLogger('ContentMonitorManager')
 
@@ -139,12 +144,13 @@ class ContentMonitorManager {
       authorId: target.authorId,
       authorName: target.authorName,
       contentId: item.id,
-      contentType: item.title ? 'dynamic' : undefined,
+      contentType: 'video',
       title: item.title,
       description: item.description,
       contentUrl: item.url,
       picUrl: item.picUrl,
       downloadUrl: item.downloadUrl,
+      isDownloaded: false,
       publishedAt: item.timestamp,
     })
 
@@ -159,8 +165,76 @@ class ContentMonitorManager {
       '',
       '',
       [],
-      `查看详情: ${item.url || target.homeUrl || ''}`,
+      '',
     ))
+
+    if (target.platform === 'douyin' && item.downloadUrl && item.title) {
+      this.scheduleVideoAnalysis(target, item)
+    }
+  }
+
+  private async scheduleVideoAnalysis(target: contentMonitorDao.ContentMonitorTargetData, item: ContentItem): Promise<void> {
+    try {
+      logger.info(`开始视频拉片分析: ${target.authorName}/${item.id}`)
+
+      const videoPath = await downloadDouyinVideo(item.id, target.authorName)
+      if (!videoPath) {
+        logger.warn(`视频下载失败，跳过分析: ${item.id}`)
+        return
+      }
+
+      const chatConfig = aiProviderConfigDao.getConfigByType('chat')
+      if (!chatConfig) {
+        logger.warn('未找到 AI 配置，跳过视频分析')
+        return
+      }
+
+      const apiKey = decrypt(chatConfig.apiKeyEncrypted)
+
+      const task = videoTaskDao.insertTask({
+        recordingId: item.id,
+        fileId: item.id,
+        historyId: null,
+        targetId: target.id,
+        mode: 'video_full',
+        status: 'pending',
+      })
+
+      const visionDbConfig = aiProviderConfigDao.getConfigByType('vision')
+      const asrDbConfig = aiProviderConfigDao.getConfigByType('asr')
+
+      const visionApiKey = visionDbConfig ? decrypt(visionDbConfig.apiKeyEncrypted) : apiKey
+
+      const analysisService = new VideoAnalysisService({
+        reviewAi: {
+          apiKey,
+          provider: chatConfig.provider,
+          model: chatConfig.model,
+          customBaseURL: chatConfig.baseUrl || undefined,
+        },
+        whisper: {
+          mode: asrDbConfig ? 'api' : 'local',
+          localModelSize: 'small',
+          apiKey,
+          apiBaseURL: asrDbConfig?.baseUrl || undefined,
+          apiModel: asrDbConfig?.model || 'whisper-1',
+        },
+        vision: {
+          apiKey: visionApiKey,
+          baseURL: visionDbConfig?.baseUrl || 'https://ark.cn-beijing.volces.com/api/v3',
+          model: visionDbConfig?.model || 'doubao-vision-pro-32k',
+        },
+      })
+
+      analysisService.setProgressCallback(progress => {
+        logger.debug(`视频分析进度: ${progress.step} ${progress.progress}% - ${progress.message}`)
+      })
+
+      await analysisService.analyzeVideo(task.id, videoPath, '')
+      logger.info(`视频拉片分析完成: ${item.id}`)
+    } catch (error) {
+      logger.error(`视频拉片分析失败: ${target.authorName}/${item.id}`, error)
+    }
   }
 
   shutdown(): void {
