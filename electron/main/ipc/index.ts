@@ -19,6 +19,7 @@ import { registerVideoTaskIPC } from './videoTask'
 import { registerNotifierIPC } from './notifier'
 import { registerContentMonitorIPC } from './contentMonitor'
 import { registerSnapshotIPC } from './snapshot'
+import { registerFFmpegIPC } from './ffmpeg'
 
 setupLiveControlIpcHandlers()
 setupAIChatIpcHandlers()
@@ -41,3 +42,4 @@ registerAccountIPC()
 registerAutoReplyRuleIPC()
 registerChatHistoryIPC()
 registerSnapshotIPC()
+registerFFmpegIPC()

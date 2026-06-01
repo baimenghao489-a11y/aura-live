@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, SparklesIcon, BarChart3Icon, LightbulbIcon, SendIcon, VideoIcon, Loader2Icon, CheckCircle2Icon, ClockIcon } from 'lucide-react'
+import { ArrowLeftIcon, SparklesIcon, BarChart3Icon, LightbulbIcon, SendIcon, VideoIcon, Loader2Icon, CheckCircle2Icon, ClockIcon, FileDownIcon, CopyIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import Markdown from 'react-markdown'
@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useMonitorStore } from '@/hooks/useMonitor'
 import { useAIProvider } from '@/hooks/useAIProvider'
+import { useToast } from '@/hooks/useToast'
 import VideoAnalysisView from './VideoAnalysisView'
 
 const platformLabels: Record<MonitorPlatform, string> = {
@@ -34,6 +35,7 @@ export default function LiveReview() {
   const navigate = useNavigate()
   const history = useMonitorStore(s => s.history)
   const aiConfig = useAIProvider('chat')
+  const { toast } = useToast()
 
   const record = history.find(h => h.id === historyId)
 
@@ -123,6 +125,19 @@ export default function LiveReview() {
     payload.highlights = highlightMoments.slice(0, 3).map((h: any) => h.description || h.title || '')
 
     await window.ipcRenderer.invoke('tasks:notifier:send' as any, { payload })
+  }
+
+  async function handleExportVideoReport(task: VideoTaskData, summaryJson: string) {
+    if (!summaryJson) return
+    const title = `深度复盘报告_${record?.hostName || ''}_${new Date(task.completedAt || Date.now()).toLocaleDateString('zh-CN')}`
+    const content = `# ${title}\n\n${summaryJson}`
+    const result = await window.ipcRenderer.invoke(IPC_CHANNELS.app.saveFileDialog, {
+      defaultName: `${title}.md`,
+      content,
+    })
+    if (result.success) {
+      toast.success('报告已保存')
+    }
   }
 
   return (
@@ -411,30 +426,57 @@ export default function LiveReview() {
                           <VideoIcon className="h-4 w-4" />
                           {task.mode === 'video_full' ? '视频+数据复盘' : '仅数据复盘'}
                         </CardTitle>
-                        {task.status === 'done' && (
-                          <Badge className="bg-green-500/10 text-green-600 border-green-500/30">
-                            <CheckCircle2Icon className="h-3 w-3 mr-1" />
-                            已完成
-                          </Badge>
-                        )}
-                        {task.status === 'processing' && (
-                          <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/30">
-                            <Loader2Icon className="h-3 w-3 mr-1 animate-spin" />
-                            分析中
-                          </Badge>
-                        )}
-                        {task.status === 'failed' && (
-                          <Badge className="bg-red-500/10 text-red-600 border-red-500/30">
-                            <ClockIcon className="h-3 w-3 mr-1" />
-                            失败
-                          </Badge>
-                        )}
-                        {task.status === 'pending' && (
-                          <Badge variant="outline" className="text-muted-foreground">
-                            <ClockIcon className="h-3 w-3 mr-1" />
-                            等待中
-                          </Badge>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {task.status === 'done' && summaryJson && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs gap-1"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(summaryJson)
+                                  toast.success('报告已复制')
+                                }}
+                              >
+                                <CopyIcon className="h-3.5 w-3.5" />
+                                复制
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs gap-1"
+                                onClick={() => handleExportVideoReport(task, summaryJson)}
+                              >
+                                <FileDownIcon className="h-3.5 w-3.5" />
+                                导出
+                              </Button>
+                            </>
+                          )}
+                          {task.status === 'done' && (
+                            <Badge className="bg-green-500/10 text-green-600 border-green-500/30">
+                              <CheckCircle2Icon className="h-3 w-3 mr-1" />
+                              已完成
+                            </Badge>
+                          )}
+                          {task.status === 'processing' && (
+                            <Badge className="bg-blue-500/10 text-blue-600 border-blue-500/30">
+                              <Loader2Icon className="h-3 w-3 mr-1 animate-spin" />
+                              分析中
+                            </Badge>
+                          )}
+                          {task.status === 'failed' && (
+                            <Badge className="bg-red-500/10 text-red-600 border-red-500/30">
+                              <ClockIcon className="h-3 w-3 mr-1" />
+                              失败
+                            </Badge>
+                          )}
+                          {task.status === 'pending' && (
+                            <Badge variant="outline" className="text-muted-foreground">
+                              <ClockIcon className="h-3 w-3 mr-1" />
+                              等待中
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </CardHeader>
                     <CardContent>

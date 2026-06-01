@@ -203,7 +203,19 @@ class ContentMonitorManager {
       const visionDbConfig = aiProviderConfigDao.getConfigByType('vision')
       const asrDbConfig = aiProviderConfigDao.getConfigByType('asr')
 
-      const visionApiKey = visionDbConfig ? decrypt(visionDbConfig.apiKeyEncrypted) : apiKey
+      if (!visionDbConfig?.baseUrl || !visionDbConfig?.model) {
+        logger.error(`自动分析跳过 - 未配置视觉分析模型: ${target.authorName}/${item.id}`)
+        videoTaskDao.updateTaskStatus(task.id, {
+          status: 'failed',
+          errorMessage: '请先在 AI 模型管理 - 视觉模型中配置 API Key 和模型',
+          completedAt: Date.now(),
+        })
+        return
+      }
+
+      const visionApiKey = decrypt(visionDbConfig.apiKeyEncrypted)
+      const visionBaseUrl = visionDbConfig.baseUrl
+      const visionModel = visionDbConfig.model
 
       const analysisService = new VideoAnalysisService({
         reviewAi: {
@@ -213,25 +225,41 @@ class ContentMonitorManager {
           customBaseURL: chatConfig.baseUrl || undefined,
         },
         whisper: {
-          mode: asrDbConfig ? 'api' : 'local',
-          localModelSize: 'small',
+          mode: asrDbConfig?.provider === 'custom' || !asrDbConfig ? 'local' : 'api',
+          localModelSize: asrDbConfig?.model && ['tiny', 'base', 'small', 'medium', 'large'].includes(asrDbConfig.model)
+            ? (asrDbConfig.model as 'tiny' | 'base' | 'small' | 'medium' | 'large')
+            : 'small',
           apiKey,
           apiBaseURL: asrDbConfig?.baseUrl || undefined,
           apiModel: asrDbConfig?.model || 'whisper-1',
         },
         vision: {
           apiKey: visionApiKey,
-          baseURL: visionDbConfig?.baseUrl || 'https://ark.cn-beijing.volces.com/api/v3',
-          model: visionDbConfig?.model || 'doubao-vision-pro-32k',
+          baseURL: visionBaseUrl,
+          model: visionModel,
         },
       })
 
       analysisService.setProgressCallback(progress => {
-        logger.debug(`视频分析进度: ${progress.step} ${progress.progress}% - ${progress.message}`)
+        videoTaskDao.updateTaskStatus(task.id, {
+          progress: progress.progress,
+          status: progress.stage === 'done' ? 'done' : progress.stage === 'failed' ? 'failed' : 'processing',
+          errorMessage: progress.stage === 'failed' ? progress.message : undefined,
+        })
+        logger.debug(`视频分析进度: ${progress.stage} ${progress.progress}% - ${progress.message}`)
       })
 
-      await analysisService.analyzeVideo(task.id, videoPath, '')
-      logger.info(`视频拉片分析完成: ${item.id}`)
+      const result = await analysisService.analyzeVideo(task.id, videoPath, '', target.id)
+      if (!result.success) {
+        logger.error(`视频拉片分析失败: ${target.authorName}/${item.id}`, result.error)
+        videoTaskDao.updateTaskStatus(task.id, {
+          status: 'failed',
+          errorMessage: result.error || '分析失败',
+          completedAt: Date.now(),
+        })
+      } else {
+        logger.info(`视频拉片分析完成: ${item.id}`)
+      }
     } catch (error) {
       logger.error(`视频拉片分析失败: ${target.authorName}/${item.id}`, error)
     }

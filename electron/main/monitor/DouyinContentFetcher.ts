@@ -99,16 +99,28 @@ export async function fetchDouyinUserPosts(secUserId: string, authorName: string
   }
 }
 
-export async function downloadDouyinVideo(awemeId: string, authorName: string): Promise<string | null> {
+export async function downloadDouyinVideo(
+  awemeId: string,
+  authorName: string,
+  options?: {
+    title?: string
+    onProgress?: (received: number, total: number) => void
+  },
+): Promise<string | null> {
   const fs = await import('node:fs')
   const path = await import('node:path')
 
   const outputDir = path.join(process.cwd(), 'Downloads', 'ContentMonitor', 'douyin', authorName.replace(/[<>:"/\\|?*]/g, '_'))
   fs.mkdirSync(outputDir, { recursive: true })
 
-  const filePath = path.join(outputDir, `${awemeId}.mp4`)
+  const titlePart = options?.title
+    ? options.title.replace(/[<>:"/\\|?*]/g, '_').slice(0, 20)
+    : awemeId
+  const fileName = `${titlePart}_${awemeId}.mp4`
+  const filePath = path.join(outputDir, fileName)
+
   if (fs.existsSync(filePath)) {
-    logger.info(`抖音视频已存在: ${authorName}/${awemeId}`)
+    logger.info(`抖音视频已存在: ${authorName}/${fileName}`)
     return filePath
   }
 
@@ -124,16 +136,29 @@ export async function downloadDouyinVideo(awemeId: string, authorName: string): 
         'User-Agent': USER_AGENT,
         'Referer': 'https://www.douyin.com/',
       },
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(300000),
     })
 
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status}: ${resp.statusText}`)
     }
 
-    const buffer = Buffer.from(await resp.arrayBuffer())
+    const total = parseInt(resp.headers.get('content-length') || '0', 10)
+    const reader = resp.body!.getReader()
+    const chunks: Uint8Array[] = []
+    let received = 0
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(value)
+      received += value.length
+      options?.onProgress?.(received, total)
+    }
+
+    const buffer = Buffer.concat(chunks)
     fs.writeFileSync(filePath, buffer)
-    logger.info(`抖音视频下载成功: ${authorName}/${awemeId} (${(buffer.length / 1024 / 1024).toFixed(1)}MB)`)
+    logger.info(`抖音视频下载成功: ${authorName}/${fileName} (${(buffer.length / 1024 / 1024).toFixed(1)}MB)`)
     return filePath
   } catch (error) {
     logger.error(`抖音视频下载失败: ${authorName}/${awemeId}`, error)

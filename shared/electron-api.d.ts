@@ -168,8 +168,10 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.contentMonitor.deleteTarget]: (params: { id: string }) => boolean
   [IPC_CHANNELS.tasks.contentMonitor.getRecords]: (params: { targetId: string; limit?: number; offset?: number }) => any[]
   [IPC_CHANNELS.tasks.contentMonitor.getRecordCount]: (params: { targetId: string }) => number
-  [IPC_CHANNELS.tasks.contentMonitor.downloadRecord]: (params: { recordId: string; awemeId: string; authorName: string }) => { success: boolean; filePath?: string }
+  [IPC_CHANNELS.tasks.contentMonitor.downloadRecord]: (params: { recordId: string; awemeId: string; authorName: string; title?: string }) => { success: boolean; filePath?: string }
+  [IPC_CHANNELS.tasks.contentMonitor.downloadProgress]: (progress: { recordId: string; received: number; total: number; percent: number }) => void
   [IPC_CHANNELS.tasks.contentMonitor.openFolder]: (params: { filePath: string }) => void
+  [IPC_CHANNELS.tasks.contentMonitor.startVideoAnalysis]: (params: { awemeId: string; authorName: string; targetId: string; title?: string }) => Promise<{ success: boolean; task?: any; error?: string }>
 
   // Updater
   [IPC_CHANNELS.updater.checkUpdate]: () => Promise<
@@ -199,6 +201,7 @@ export interface IpcChannels {
   }) => void
   [IPC_CHANNELS.app.getProviders]: () => Record<string, ProviderInfo>
   [IPC_CHANNELS.app.providersUpdated]: (providers: Record<string, ProviderInfo>) => void
+  [IPC_CHANNELS.app.saveFileDialog]: (params: { defaultName: string; content: string }) => Promise<{ success: boolean; filePath?: string }>
 
   [IPC_CHANNELS.account.switch]: (params: { account: Account }) => void
   [IPC_CHANNELS.account.getAllAccounts]: () => { id: string; platform: string; accountName: string; avatarUrl: string | null; status: string; createdAt: number; updatedAt: number }[]
@@ -245,6 +248,11 @@ export interface IpcChannels {
 
   // Log
   [IPC_CHANNELS.log]: (message: LogMessage) => void
+
+  // FFmpeg
+  [IPC_CHANNELS.ffmpeg.checkStatus]: () => Promise<{ installed: boolean; version: string | null; path: string }>
+  [IPC_CHANNELS.ffmpeg.downloadAndInstall]: () => Promise<{ success: boolean; error?: string }>
+  [IPC_CHANNELS.ffmpeg.downloadProgress]: (progress: { percent: number; status: string; error?: string }) => void
 }
 
 export interface ElectronAPI {

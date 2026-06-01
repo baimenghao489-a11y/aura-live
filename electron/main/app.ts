@@ -16,6 +16,7 @@ import { monitorManager } from './monitor/MonitorManager'
 import { contentMonitorManager } from './monitor/ContentMonitorManager'
 import { fetchDouyinUserPosts } from './monitor/DouyinContentFetcher'
 import { testAllChannels } from './notifier/NotifierManager'
+import { recoverStaleTasks } from './ipc/videoTask'
 
 // const _require = createRequire(import.meta.url)
 
@@ -145,6 +146,7 @@ app
     const userDataPath = app.getPath('userData')
     initDatabase(userDataPath)
     migrateFromJSON(userDataPath)
+    recoverStaleTasks()
     monitorManager.initialize()
     contentMonitorManager.registerPlatform('douyin', fetchDouyinUserPosts)
     contentMonitorManager.initialize()

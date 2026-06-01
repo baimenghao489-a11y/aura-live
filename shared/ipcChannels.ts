@@ -110,7 +110,9 @@ export const IPC_CHANNELS = {
       getRecords: 'tasks:contentMonitor:getRecords',
       getRecordCount: 'tasks:contentMonitor:getRecordCount',
       downloadRecord: 'tasks:contentMonitor:downloadRecord',
+      downloadProgress: 'tasks:contentMonitor:downloadProgress',
       openFolder: 'tasks:contentMonitor:openFolder',
+      startVideoAnalysis: 'tasks:contentMonitor:startVideoAnalysis',
     },
   },
   recording: {
@@ -152,6 +154,7 @@ export const IPC_CHANNELS = {
     openExternal: 'app:openExternal',
     getProviders: 'app:getProviders',
     providersUpdated: 'app:providersUpdated',
+    saveFileDialog: 'app:saveFileDialog',
   },
   aiProvider: {
     getAllConfigs: 'aiProvider:getAllConfigs',
@@ -184,5 +187,10 @@ export const IPC_CHANNELS = {
     getSnapshotsByTarget: 'snapshot:getSnapshotsByTarget',
     getSnapshotsByTimeRange: 'snapshot:getSnapshotsByTimeRange',
     insertSnapshot: 'snapshot:insertSnapshot',
+  },
+  ffmpeg: {
+    checkStatus: 'ffmpeg:checkStatus',
+    downloadAndInstall: 'ffmpeg:downloadAndInstall',
+    downloadProgress: 'ffmpeg:downloadProgress',
   },
 } as const

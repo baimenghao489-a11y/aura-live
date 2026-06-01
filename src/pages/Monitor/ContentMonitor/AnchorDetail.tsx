@@ -1,10 +1,11 @@
-import { ArrowLeftIcon, CheckCircle2Icon, DownloadIcon, ExternalLinkIcon, Loader2Icon, SparklesIcon, Trash2Icon, XCircleIcon, VideoIcon } from 'lucide-react'
+import { ArrowLeftIcon, CheckCircle2Icon, DownloadIcon, ExternalLinkIcon, Loader2Icon, RotateCwIcon, XCircleIcon, VideoIcon, AudioLinesIcon, ImageIcon, FileTextIcon, BotIcon, AlertCircleIcon, SparklesIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useToast } from '@/hooks/useToast'
 import {
@@ -13,6 +14,26 @@ import {
   platformIcons,
   type ContentMonitorRecord,
 } from '@/hooks/useContentMonitor'
+
+const STAGE_LABELS: Record<string, string> = {
+  preparing: '准备中',
+  extracting: '提取音频/帧',
+  transcribing: '语音转文字',
+  analyzing_frames: '画面分析',
+  generating_review: '生成分析报告',
+  done: '已完成',
+  failed: '失败',
+}
+
+const STAGE_ICONS: Record<string, React.ReactNode> = {
+  preparing: <Loader2Icon className="h-3 w-3 animate-spin" />,
+  extracting: <ImageIcon className="h-3 w-3" />,
+  transcribing: <AudioLinesIcon className="h-3 w-3" />,
+  analyzing_frames: <ImageIcon className="h-3 w-3" />,
+  generating_review: <BotIcon className="h-3 w-3" />,
+  done: <CheckCircle2Icon className="h-3 w-3 text-green-500" />,
+  failed: <XCircleIcon className="h-3 w-3 text-red-500" />,
+}
 
 const PAGE_SIZE = 10
 
@@ -41,6 +62,7 @@ export default function AnchorDetail() {
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(false)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [downloadProgress, setDownloadProgress] = useState<Record<string, number>>({})
   const [analyzingId, setAnalyzingId] = useState<string | null>(null)
   const [analysisTasks, setAnalysisTasks] = useState<Record<string, VideoTaskData>>({})
 
@@ -51,10 +73,33 @@ export default function AnchorDetail() {
   }, [id])
 
   useEffect(() => {
-    const unsub = window.ipcRenderer.on(IPC_CHANNELS.tasks.videoTask.taskStatus, (task: VideoTaskData) => {
+    const unsub = window.ipcRenderer.on(IPC_CHANNELS.tasks.contentMonitor.downloadProgress, (progress: any) => {
+      setDownloadProgress(prev => ({ ...prev, [progress.recordId]: progress.percent }))
+      if (progress.percent >= 100) {
+        setTimeout(() => {
+          setDownloadProgress(prev => {
+            const next = { ...prev }
+            delete next[progress.recordId]
+            return next
+          })
+        }, 1000)
+      }
+    })
+    return () => { unsub?.() }
+  }, [])
+
+  useEffect(() => {
+    const unsub = window.ipcRenderer.on(IPC_CHANNELS.tasks.videoTask.taskStatus, (task: any) => {
       setAnalysisTasks(prev => {
         const contentId = Object.entries(prev).find(([, t]) => t.id === task.id)?.[0]
         if (contentId) {
+          const prevTask = prev[contentId]
+          if (prevTask.status !== 'done' && task.status === 'done') {
+            setTimeout(() => toast.success('视频分析完成，点击"分析详情"查看结果'), 300)
+          }
+          if (prevTask.status !== 'failed' && task.status === 'failed') {
+            setTimeout(() => toast.error(`视频分析失败: ${task.errorMessage || '未知错误'}`), 300)
+          }
           return { ...prev, [contentId]: task }
         }
         return prev
@@ -104,6 +149,7 @@ export default function AnchorDetail() {
         recordId: record.id,
         awemeId: record.contentId,
         authorName: record.authorName,
+        title: record.title,
       })
       if (result?.success && result.filePath) {
         window.ipcRenderer.invoke(IPC_CHANNELS.tasks.contentMonitor.openFolder, {
@@ -120,17 +166,21 @@ export default function AnchorDetail() {
   }
 
   async function handleStartAnalysis(record: ContentMonitorRecord) {
-    if (!record.contentId) return
+    if (!record.contentId || !id) return
     setAnalyzingId(record.id)
     try {
-      const task: any = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.videoTask.create, {
-        recordingId: record.contentId,
-        fileId: record.contentId,
+      const result: any = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.contentMonitor.startVideoAnalysis, {
+        awemeId: record.contentId,
+        authorName: record.authorName,
         targetId: id,
-        mode: 'video_full',
+        title: record.title,
       })
-      setAnalysisTasks(prev => ({ ...prev, [record.contentId!]: task }))
-      toast.success('视频分析已启动，可在分析详情页查看进度')
+      if (result?.success && result.task) {
+        setAnalysisTasks(prev => ({ ...prev, [record.contentId!]: result.task }))
+        toast.success('视频分析已启动，可在分析详情页查看进度')
+      } else {
+        toast.error(result?.error || '启动分析失败')
+      }
     } catch {
       toast.error('启动分析失败')
     }
@@ -232,30 +282,56 @@ export default function AnchorDetail() {
                         if (task.status === 'done') {
                           return (
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
-                              className="h-7 text-xs px-2"
+                              className="h-7 text-xs px-2 gap-1 text-green-600 border-green-500/40 hover:bg-green-500/10"
                               onClick={() => navigate(`/monitor/content/analysis/${record.contentId}`)}
                             >
-                              <CheckCircle2Icon className="h-3.5 w-3.5 mr-1 text-green-500" />
-                              分析详情
+                              <CheckCircle2Icon className="h-3.5 w-3.5" />
+                              查看结果
                             </Button>
                           )
                         }
                         if (task.status === 'processing') {
+                          const stage = (task as any).stage || ''
+                          const stageLabel = STAGE_LABELS[stage] || '分析中'
+                          const stageIcon = STAGE_ICONS[stage] || <Loader2Icon className="h-3 w-3 animate-spin" />
                           return (
-                            <Badge variant="outline" className="text-blue-500 border-blue-500/50 bg-blue-500/5 text-xs h-6 gap-1 whitespace-nowrap">
-                              <Loader2Icon className="h-3 w-3 animate-spin" />
-                              分析中
-                            </Badge>
+                            <div className="flex flex-col items-end gap-1">
+                              <div className="flex items-center gap-2 text-xs">
+                                <Badge variant="outline" className="text-blue-500 border-blue-500/50 bg-blue-500/5 text-xs gap-1 whitespace-nowrap">
+                                  {stageIcon}
+                                  <span>{stageLabel}</span>
+                                </Badge>
+                                <span className="text-muted-foreground font-mono">{task.progress || 0}%</span>
+                              </div>
+                              <Progress value={task.progress || 0} className="h-1 w-24" />
+                            </div>
                           )
                         }
                         if (task.status === 'failed') {
                           return (
-                            <Badge variant="outline" className="text-red-500 border-red-500/50 bg-red-500/5 text-xs h-6 gap-1 whitespace-nowrap">
-                              <XCircleIcon className="h-3 w-3" />
-                              失败
-                            </Badge>
+                            <div className="flex items-center gap-1">
+                              <Badge variant="outline" className="text-red-500 border-red-500/50 bg-red-500/5 text-xs h-6 gap-1 whitespace-nowrap">
+                                <XCircleIcon className="h-3 w-3" />
+                                失败
+                              </Badge>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 text-xs px-2"
+                                title="重新分析"
+                                onClick={() => handleStartAnalysis(record)}
+                                disabled={analyzingId === record.id}
+                              >
+                                {analyzingId === record.id ? (
+                                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <RotateCwIcon className="h-3.5 w-3.5" />
+                                )}
+                                重试
+                              </Button>
+                            </div>
                           )
                         }
                         if (task.status === 'pending') {
@@ -279,7 +355,14 @@ export default function AnchorDetail() {
                         disabled={analyzingId === record.id}
                       >
                         {analyzingId === record.id ? (
-                          <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+                          downloadProgress[record.contentId] !== undefined ? (
+                            <div className="flex items-center gap-1.5">
+                              <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+                              <span className="text-[10px] font-mono text-muted-foreground">{downloadProgress[record.contentId]}%</span>
+                            </div>
+                          ) : (
+                            <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+                          )
                         ) : (
                           <VideoIcon className="h-3.5 w-3.5" />
                         )}
@@ -294,7 +377,14 @@ export default function AnchorDetail() {
                       title="下载视频"
                     >
                       {downloadingId === record.id ? (
-                        <Loader2Icon className="h-4 w-4 animate-spin" />
+                        downloadProgress[record.contentId!] !== undefined ? (
+                          <div className="flex items-center gap-1.5">
+                            <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+                            <span className="text-[10px] font-mono text-muted-foreground">{downloadProgress[record.contentId!]}%</span>
+                          </div>
+                        ) : (
+                          <Loader2Icon className="h-4 w-4 animate-spin" />
+                        )
                       ) : (
                         <DownloadIcon className="h-4 w-4" />
                       )}

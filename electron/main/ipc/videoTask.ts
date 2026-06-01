@@ -101,6 +101,21 @@ export function registerVideoTaskIPC(): void {
   )
 }
 
+export function recoverStaleTasks(): void {
+  const staleTasks = videoTaskDao.getAllTasks(100).filter(t => t.status === 'pending' || t.status === 'processing')
+  if (staleTasks.length === 0) return
+  logger.info(`发现 ${staleTasks.length} 个中断的分析任务，标记为失败`)
+  for (const task of staleTasks) {
+    videoTaskDao.updateTaskStatus(task.id, {
+      status: 'failed',
+      errorMessage: '应用重启导致分析中断',
+      completedAt: Date.now(),
+    })
+    const updated = videoTaskDao.getTaskById(task.id)
+    if (updated) pushTaskStatus(updated)
+  }
+}
+
 async function runDataOnlyReview(task: any, aiConfig: any): Promise<void> {
   videoTaskDao.updateTaskStatus(task.id, { status: 'processing', progress: 10, startedAt: Date.now() })
 
@@ -151,16 +166,29 @@ async function runVideoFullAnalysis(task: any, aiConfig: any): Promise<void> {
   const visionDbConfig = aiProviderConfigDao.getConfigByType('vision')
   const asrDbConfig = aiProviderConfigDao.getConfigByType('asr')
 
+  if (!visionDbConfig?.baseUrl || !visionDbConfig?.model) {
+    videoTaskDao.updateTaskStatus(task.id, {
+      status: 'failed',
+      errorMessage: '请先在 AI 模型管理 - 视觉模型中配置 API Key 和模型',
+      completedAt: Date.now(),
+    })
+    const failed = videoTaskDao.getTaskById(task.id)
+    if (failed) pushTaskStatus(failed)
+    throw new Error('未配置视觉分析模型，视频分析需要视觉模型支持')
+  }
+
   const visionConfig = {
-    apiKey: aiConfig.apiKey,
-    baseURL: visionDbConfig?.baseUrl || aiConfig.customBaseURL || 'https://ark.cn-beijing.volces.com/api/v3',
-    model: visionDbConfig?.model || 'doubao-vision-pro-32k',
+    apiKey: decrypt(visionDbConfig.apiKeyEncrypted),
+    baseURL: visionDbConfig.baseUrl,
+    model: visionDbConfig.model,
   }
 
   const asrMode = asrDbConfig?.provider === 'custom' || !asrDbConfig ? 'local' : 'api'
   const whisperConfig = {
     mode: asrMode as 'local' | 'api',
-    localModelSize: 'small' as const,
+    localModelSize: asrDbConfig?.model && ['tiny', 'base', 'small', 'medium', 'large'].includes(asrDbConfig.model)
+      ? (asrDbConfig.model as 'tiny' | 'base' | 'small' | 'medium' | 'large')
+      : 'small',
     apiKey: aiConfig.apiKey,
     apiBaseURL: asrDbConfig?.baseUrl || undefined,
     apiModel: asrDbConfig?.model || 'whisper-1',
@@ -175,11 +203,11 @@ async function runVideoFullAnalysis(task: any, aiConfig: any): Promise<void> {
   analysisService.setProgressCallback(async (progress) => {
     videoTaskDao.updateTaskStatus(task.id, {
       progress: progress.progress,
-      status: progress.step === 'failed' ? 'failed' : 'processing',
-      errorMessage: progress.step === 'failed' ? progress.message : undefined,
+      status: progress.stage === 'done' ? 'done' : progress.stage === 'failed' ? 'failed' : 'processing',
+      errorMessage: progress.stage === 'failed' ? progress.message : undefined,
     })
     const updated = videoTaskDao.getTaskById(task.id)
-    if (updated) pushTaskStatus(updated)
+    if (updated) pushTaskStatus({ ...updated, stage: progress.stage, stageProgress: progress.stageProgress })
   })
 
   const result = await analysisService.analyzeVideo(task.id, videoPath, effectiveHistoryId)

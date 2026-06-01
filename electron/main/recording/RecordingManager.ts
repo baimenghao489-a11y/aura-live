@@ -64,6 +64,15 @@ export class RecordingManager {
     }
   }
 
+  private saveToJsonFile(): void {
+    try {
+      const dataFilePath = path.join(process.cwd(), 'recording-data.json')
+      fs.writeFileSync(dataFilePath, JSON.stringify({ files: this.files }, null, 2))
+    } catch (err) {
+      logger.warn('保存录制数据到 JSON 文件失败', err)
+    }
+  }
+
   private saveToDatabase(file: RecordingFile): void {
     try {
       recordingDao.insertFile({
@@ -210,13 +219,18 @@ export class RecordingManager {
     if (idx === -1) return
 
     const file = this.files[idx]
-    try {
-      fs.unlinkSync(file.filePath)
-    } catch (err) {
-      logger.warn(`删除文件失败: ${file.filePath}`, err)
+    if (fs.existsSync(file.filePath)) {
+      try {
+        fs.unlinkSync(file.filePath)
+      } catch (err) {
+        logger.warn(`删除文件失败: ${file.filePath}`, err)
+      }
+    } else {
+      logger.warn(`文件已不存在，跳过: ${file.filePath}`)
     }
     this.files.splice(idx, 1)
     this.deleteFromDatabase(fileId)
+    this.saveToJsonFile()
   }
 
   openFolder(): void {

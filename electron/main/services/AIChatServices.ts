@@ -35,7 +35,7 @@ export class AIChatService {
     private baseURL: string,
     private provider: ProviderType,
   ) {
-    this.openai = new OpenAI({ apiKey, baseURL })
+    this.openai = new OpenAI({ apiKey, baseURL, timeout: 120000, maxRetries: 1 })
   }
 
   public static createService(apiKey: string, provider: ProviderType, customBaseURL?: string) {

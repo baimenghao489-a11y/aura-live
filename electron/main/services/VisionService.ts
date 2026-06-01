@@ -81,8 +81,16 @@ export class VisionService {
 请按以下JSON格式输出，不要输出其他内容：
 {"sceneType":"...","composition":"...","cameraMovement":"...","emotion":"...","onScreenText":"...","description":"...","products":["..."],"actions":["..."]}`
 
+    const baseURL = this.config.baseURL.replace(/\/+$/, '')
+    const apiUrl = `${baseURL}/chat/completions`
+
+    logger.debug(`视觉分析请求: POST ${apiUrl} model=${this.config.model} 帧=${frame.timestampMs}ms`)
+
     try {
-      const response = await fetch(`${this.config.baseURL}/chat/completions`, {
+      const controller = new AbortController()
+      const timeoutId = setTimeout(() => controller.abort(), 120000)
+
+      const response = await fetch(apiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -102,10 +110,14 @@ export class VisionService {
           max_tokens: 300,
           temperature: 0.1,
         }),
+        signal: controller.signal,
       })
 
+      clearTimeout(timeoutId)
+
       if (!response.ok) {
-        throw new Error(`API ${response.status}: ${response.statusText}`)
+        const errBody = await response.text().catch(() => '')
+        throw new Error(`HTTP ${response.status}: ${response.statusText}${errBody ? ` - ${errBody.slice(0, 200)}` : ''}`)
       }
 
       const data = await response.json() as any

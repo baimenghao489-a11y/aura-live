@@ -1,9 +1,24 @@
 import { spawn } from 'node:child_process'
 import * as path from 'node:path'
 import * as fs from 'node:fs'
+import { app } from 'electron'
 import { createLogger } from '#/logger'
 
 const logger = createLogger('FFmpegService')
+
+const LOCAL_FFMPEG_DIR = path.join(app.getPath('userData'), 'ffmpeg')
+const LOCAL_FFMPEG_EXE = path.join(LOCAL_FFMPEG_DIR, 'ffmpeg.exe')
+const LOCAL_FFPROBE_EXE = path.join(LOCAL_FFMPEG_DIR, 'ffprobe.exe')
+
+function getFfmpegCmd(): string {
+  if (fs.existsSync(LOCAL_FFMPEG_EXE)) return LOCAL_FFMPEG_EXE
+  return 'ffmpeg'
+}
+
+function getFfprobeCmd(): string {
+  if (fs.existsSync(LOCAL_FFPROBE_EXE)) return LOCAL_FFPROBE_EXE
+  return 'ffprobe'
+}
 
 export interface FrameExtractResult {
   filePath: string
@@ -40,21 +55,24 @@ export class FFmpegService {
     const frameDir = path.join(outputDir, `${baseName}_frames`)
     fs.mkdirSync(frameDir, { recursive: true })
 
-    const durationMs = await this.getDuration(videoPath)
-    const framePaths: FrameExtractResult[] = []
+    const fps = 1000 / intervalMs
+    const patternPath = path.join(frameDir, `%04d.jpg`)
 
-    for (let ts = 0; ts < durationMs; ts += intervalMs) {
-      const outputPath = path.join(frameDir, `frame_${ts}_ms.jpg`)
-      if (!fs.existsSync(outputPath)) {
-        await this.runFFmpeg([
-          '-i', videoPath,
-          '-ss', String(ts / 1000),
-          '-vframes', '1',
-          '-q:v', '2',
-          outputPath,
-        ])
-      }
-      framePaths.push({ filePath: outputPath, timestampMs: ts })
+    await this.runFFmpeg([
+      '-i', videoPath,
+      '-vf', `fps=${fps}`,
+      '-q:v', '2',
+      patternPath,
+    ])
+
+    const framePaths: FrameExtractResult[] = []
+    let index = 1
+    while (true) {
+      const candidate = path.join(frameDir, `${String(index).padStart(4, '0')}.jpg`)
+      if (!fs.existsSync(candidate)) break
+      const timestampMs = (index - 1) * intervalMs
+      framePaths.push({ filePath: candidate, timestampMs })
+      index++
     }
 
     logger.info(`关键帧提取完成: ${framePaths.length} 帧`)
@@ -101,7 +119,7 @@ export class FFmpegService {
 
   private runFFmpeg(args: string[]): Promise<string> {
     return new Promise((resolve, reject) => {
-      const proc = spawn('ffmpeg', args, { stdio: ['ignore', 'pipe', 'pipe'] })
+      const proc = spawn(getFfmpegCmd(), args, { stdio: ['ignore', 'pipe', 'pipe'] })
       let stderr = ''
 
       proc.stdout.on('data', () => {})
@@ -122,7 +140,7 @@ export class FFmpegService {
 
   private runFFprobe(args: string[]): Promise<string> {
     return new Promise((resolve, reject) => {
-      const proc = spawn('ffprobe', args, { stdio: ['ignore', 'pipe', 'pipe'] })
+      const proc = spawn(getFfprobeCmd(), args, { stdio: ['ignore', 'pipe', 'pipe'] })
       let stdout = ''
       let stderr = ''
 
