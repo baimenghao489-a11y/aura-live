@@ -6,6 +6,22 @@
   "description": "灵犀 · 智能直播运营中台 — 开播监控、自动回复、AI助手、直播录制、数据复盘",
   "author": "灵犀团队",
   "license": "MIT",
+  "homepage": "https://gitee.com/today122/aura-live",
+  "repository": {
+    "type": "git",
+    "url": "https://gitee.com/today122/aura-live.git"
+  },
+  "bugs": {
+    "url": "https://gitee.com/today122/aura-live/issues"
+  },
+  "keywords": [
+    "live-streaming",
+    "aura-live",
+    "灵犀",
+    "douyin",
+    "tiktok",
+    "automation"
+  ],
   "main": "dist-electron/main/index.js",
   "debug": {
     "env": {

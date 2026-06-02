@@ -1,14 +1,14 @@
 <div align="center">
 
   <img src="./public/favicon.png" alt="logo" width="256px" height="auto">
-  <h1> oba live tool </h1>
-  <p> 抖音小店/巨量百应/抖音团购/小红书/视频号/快手小店/淘宝直播小工具 </p>
+  <h1> 灵犀 · Aura Live </h1>
+  <p> 智能直播运营中台 — 抖音小店/巨量百应/抖音团购/小红书/视频号/快手小店/淘宝直播小工具 </p>
+  <p> 开播监控 · 自动回复 · AI 助手 · 直播录制 · 数据复盘 · 经营数据采集 · 多渠道推送 </p>
   <br>
 
-[![GitHub Release][github release badge]](https://github.com/qiutongxue/oba-live-tool/releases/latest)
-![GitHub][github license badge]
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/qiutongxue/oba-live-tool)
- 
+[![Release][release badge]](https://gitee.com/today122/aura-live/releases)
+[![MIT License][license badge]](./LICENSE)
+
 </div>
 
 ---
@@ -33,6 +33,16 @@
 
 🤖 **AI 智能助理**：接入 DeepSeek，支持官方、OpenRouter、硅基流动、火山引擎等所有支持 openai chat接口的提供商
 
+👁 **开播监控**：多平台开播检测、异常提醒、直播间数据看板
+
+📊 **经营数据采集**：通过电商罗盘大屏实时采集订单、GMV、流量、转化价值
+
+🔔 **多渠道推送通知**：开播/下播/AI 回顾通知 → 飞书 / 钉钉 / 企业微信 / 邮件 / Bark / Telegram / Server酱 / Webhook
+
+🎬 **直播录制 + AI 回顾**：自动录制、精彩高光片段、AI 自动生成回顾报告
+
+📡 **内容监测**：自动发现博主发布的新内容，可选开启实时推送
+
 ## 🚀 快速开始
 
 ### 系统要求
@@ -43,13 +53,13 @@
 
 ### 下载安装
 
-访问 [Releases](https://github.com/qiutongxue/oba-live-tool/releases/latest) 页面下载最新版本安装包
+访问 [Releases](https://gitee.com/today122/aura-live/releases) 页面下载最新版本安装包
 
 ### 源码构建
 
 ```bash
-git clone https://github.com/qiutongxue/oba-live-tool.git
-cd oba-live-tool
+git clone https://gitee.com/today122/aura-live.git
+cd aura-live
 pnpm install
 pnpm build
 # 构建在项目根目录的 /release 文件夹下
@@ -179,7 +189,7 @@ pnpm build
 
 WebSocket 功能负责将监听到的评论信息广播到所有连接的客户端。可以在自动回复的设置页面中开启 WebSocket 服务，并配置相应的端口号。开启 WebSocket 并点击「开始监听」后，应用会自行启动 WebSocket **服务端**，绑定本机所有 ip 接口（`0.0.0.0`）。
 
-发送格式为 JSON 字符串，[类型定义参照这里](https://github.com/qiutongxue/oba-live-tool/blob/3c482728ac94ab33c76e072ed0424f9507a9dc3f/shared/types.d.ts#L84-L171)
+发送格式为 JSON 字符串，[类型定义参照这里](https://gitee.com/today122/aura-live/blob/main/shared/types.d.ts#L84-L171)
 
 
 ### 发红包
@@ -240,8 +250,8 @@ AI 助手只支持文本对话，在使用 AI 助手功能前，请先设置好�
 设置自定义代理加速方式如下：
 
 1. 找到一个能够代理加速 github release 的站点，如 `gh-proxy.com`
-2. 查看站点提供的加速地址，如下载 1.5.20-windows-x64 版本的地址可以是 `https://gh-proxy.org/https://github.com/qiutongxue/oba-live-tool/releases/download/v1.5.20/oba-live-tool_1.5.20_windows_x64.exe`
-3. 把 `https://github.com/……` 及后面的链接删除，保留前缀 `https://gh-proxy.org/`
+2. 查看站点提供的加速地址，如下载 1.5.20-windows-x64 版本的地址可以是 `https://gh-proxy.org/https://gitee.com/today122/aura-live/releases/download/v1.5.20/aura-live_1.5.20_windows_x64.exe`
+3. 把 `https://gitee.com/……` 及后面的链接删除，保留前缀 `https://gh-proxy.org/`
 4. 将前缀地址复制到自定义更新源输入框中
 
 亲测：Github 绝对可用。`gh-proxy.com` 偶尔可用。其余的github代理基本都不可用。
@@ -256,12 +266,10 @@ AI 助手只支持文本对话，在使用 AI 助手功能前，请先设置好�
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=qiutongxue/oba-live-tool&type=Date)](https://www.star-history.com/#qiutongxue/oba-live-tool&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=today122/aura-live&type=Date)](https://www.star-history.com/#today122/aura-live&Date)
 
 <!-- badage -->
 
-[github release badge]: https://img.shields.io/github/v/release/qiutongxue/oba-live-tool?style=flat&logo=github&labelColor=%2324292e&color=%231a7f37
-
-
-[github license badge]: https://img.shields.io/badge/license-MIT-5c6bc0?style=flat&labelColor=24292e
+[release badge]: https://img.shields.io/badge/version-v1.0.0-blue?style=flat&logo=git&labelColor=%2324292e&color=%231a7f37
+[license badge]: https://img.shields.io/badge/license-MIT-blue?style=flat&labelColor=%2324292e&color=%231a7f37
 

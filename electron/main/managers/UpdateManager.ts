@@ -27,7 +27,7 @@ type LatestYml = {
 }
 
 const GITHUB_OWNER = 'today122'
-const GITHUB_REPO = 'oba-live-tool'
+const GITHUB_REPO = 'aura-live'
 const CDN_URL = 'https://cdn.jsdelivr.net/g/'
 const PRODUCT_NAME = packageJson.name
 
