@@ -13,7 +13,14 @@ export class EmailChannel extends BaseChannel {
       }
 
       const html = formatHtml(payload)
-      const subject = `📊 [直播回顾] ${payload.hostName} - ${payload.date}`
+      const prefixMap: Record<string, string> = {
+        live_start: '🔴 开播提醒',
+        live_end: '⏹ 下播通知',
+        live_review: '📊 直播回顾',
+        content_monitor: '📢 内容监测',
+      }
+      const prefix = prefixMap[payload.type || 'live_review'] || '📊 直播回顾'
+      const subject = `${prefix} · ${payload.hostName} - ${payload.date}`
 
       const recipients = to.split(',').map(s => s.trim())
 

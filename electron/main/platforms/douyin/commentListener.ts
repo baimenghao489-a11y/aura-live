@@ -1,9 +1,13 @@
 import type { Page, Response } from 'playwright'
 import { sleep } from '#/utils'
+import { createLogger } from '#/logger'
 import windowManager from '#/windowManager'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import type { ICommentListener } from '../IPlatform'
+import { MonitorManager } from '#/monitor/MonitorManager'
 import { SELECTORS, URLS } from './constant'
+
+const logger = createLogger('CompassListener')
 
 export class ControlListener implements ICommentListener {
   readonly _isCommentListener = true
@@ -200,7 +204,7 @@ export class CompassListener implements ICommentListener {
             const roomId = resData?.data?.room_id
             if (roomId) {
               page.off('response', handleResponse)
-              // this.logger.debug(`获取直播间 ID成功: ${roomId}`)
+              logger.info(`获取直播间ID: ${roomId}`)
               resolve(roomId)
             }
           }
@@ -217,47 +221,75 @@ export class CompassListener implements ICommentListener {
 
     const browserContext = this.page.context()
     this.compassPage = await browserContext.newPage()
+    logger.info('已创建新页面')
 
-    await this.compassPage.goto(
-      this.platform === 'douyin'
-        ? URLS.DOUYIN_COMPASS_INDEX_PREFIX
-        : URLS.BUYIN_COMPASS_INDEX_PREFIX,
-    )
-    // this.logger.debug('正在尝试登录电商罗盘')
+    // 创建页面后立即附加 response 监听，避免遗漏页面加载时的首次数据请求
+    this.listenResponse()
+
+    // 第一步：访问罗盘首页
+    const indexUrl = this.platform === 'douyin'
+      ? URLS.DOUYIN_COMPASS_INDEX_PREFIX
+      : URLS.BUYIN_COMPASS_INDEX_PREFIX
+    logger.info(`1/4 访问罗盘首页: ${indexUrl}`)
+    await this.compassPage.goto(indexUrl)
+    logger.info('等待登录...')
+
     // 等待罗盘自动登录
     await this.compassPage.waitForSelector(SELECTORS.COMPASS_LOGGED_IN)
-    // this.logger.debug('登录成功，正在进入大屏')
-    // 再进入大屏
-    await this.compassPage.goto(
-      `${
-        this.platform === 'douyin'
-          ? URLS.DOUYIN_COMPASS_SCREEN_WITH_LIVE_ROOM_ID
-          : URLS.BUYIN_COMPASS_SCREEN_WITH_LIVE_ROOM_ID
-      }${liveRoomId}`,
-    )
-    // 删除中间的直播画面，减少不必要的资源占用
+    logger.info('✅ 登录成功')
+
+    // 第二步：访问直播概览页
+    const overviewUrl = this.platform === 'douyin'
+      ? URLS.DOUYIN_COMPASS_LIVE_OVERVIEW
+      : URLS.BUYIN_COMPASS_LIVE_OVERVIEW
+    logger.info(`2/4 访问直播概览: ${overviewUrl}`)
+    await this.compassPage.goto(overviewUrl)
+
+    // 第三步：进入大屏
+    const screenUrl = `${
+      this.platform === 'douyin'
+        ? URLS.DOUYIN_COMPASS_SCREEN_WITH_LIVE_ROOM_ID
+        : URLS.BUYIN_COMPASS_SCREEN_WITH_LIVE_ROOM_ID
+    }${liveRoomId}&live_app_id=2079&source=compass-live-overview`
+    logger.info(`3/4 进入大屏: ${screenUrl}`)
+    await this.compassPage.goto(screenUrl)
+
+    // 第四步：检查大屏页面状态
+    const screenStatus = await this.compassPage.evaluate(() => ({
+      url: window.location.href,
+      title: document.title,
+      bodyPreview: document.body?.innerText?.substring(0, 200) || '',
+    }))
+    logger.info(`4/4 大屏页面状态: URL=${screenStatus.url}`)
+    logger.info(`  标题: ${screenStatus.title}`)
+
+    // 尝试删除直播画面，减少不必要的资源占用（新版大屏可能没有 video）
     this.compassPage.locator('video').evaluate(el => {
       const video = el as HTMLVideoElement
-      // 删太快也不行，找不到更好的方法之前只能死等一会了
       setTimeout(() => {
         video.pause()
         video.removeAttribute('src')
         video.load()
         video.remove()
       }, 3000)
-    })
-    // this.logger.debug('大屏进入成功')
+    }).catch(() => {})
   }
 
   private listenResponse() {
     const handleResponse = async (response: Response) => {
       try {
         const url = response.url()
+        if (!url.includes('compass.jinritemai.com') || url.includes('.js') || url.includes('.css') || url.includes('favicon') || url.includes('sif.js')) return
+
+        const path = url.replace(/\?.*$/, '').replace(/.*compass\.jinritemai\.com/, '')
+
+        // 旧版 API（兼容）
         if (url.includes('message?')) {
           const data: CompassMessageResponse = await response.json()
           this.handleMessageResponse(data)
         } else if (url.includes('live_order_stream?')) {
           const data: LiveOrderResponse = await response.json()
+          logger.info(`📦 旧版订单: ${data.data?.length || 0}条`)
           this.handleLiveOrderResponse(data)
         } else if (url.includes('screen/realtime/overview')) {
           const data = await response.json()
@@ -266,12 +298,130 @@ export class CompassListener implements ICommentListener {
           const data = await response.json()
           this.handleTrafficData(data)
         }
+
+        // 新版 API
+        const normalizedPath = path.replace(/^\/api\//, '/compass_api/')
+        if (normalizedPath.includes('/live_screen/core_data')) {
+          const data = await response.json()
+          this.handleCoreData(data)
+        } else if (normalizedPath.includes('/live_screen/five_min_data')) {
+          const data = await response.json()
+          this.handleFiveMinData(data)
+        } else if (normalizedPath.includes('/live_screen/product')) {
+          const data = await response.json()
+          this.handleProductData(data)
+        } else if (normalizedPath.includes('/live_screen/live_base_info')) {
+          const data = await response.json()
+          this.handleLiveBaseInfo(data)
+        } else if (normalizedPath.includes('/live_screen/') || normalizedPath.includes('/live_overview/') || normalizedPath.includes('/live_list/')) {
+          const data = await response.json().catch(() => ({}))
+          logger.info(`📡 [${path}]: ${JSON.stringify(data).substring(0, 300)}`)
+        }
       } catch {
-        // 忽略解析异常，某些 API 响应可能不符合预期格式
+        // 忽略解析异常
       }
     }
 
     this.compassPage?.on('response', handleResponse)
+  }
+
+  private handleCoreData(data: any) {
+    const coreData = data?.data?.core_data
+    if (!Array.isArray(coreData) || coreData.length === 0) return
+
+    let payAmt = 0
+    let orderCount = 0
+    let gpm = 0
+    let viewUv = 0
+    let orderConversionRate = 0
+
+    for (const item of coreData) {
+      const name = item.index_name
+      const rawValue = item.value?.value ?? item.current_value ?? item.index_value ?? 0
+      const numValue = typeof rawValue === 'number' ? rawValue : 0
+
+      if (name === 'pay_amt') payAmt = numValue
+      else if (name === 'order_count') orderCount = numValue
+      else if (name === 'gpm') gpm = numValue
+      else if (name === 'view_uv') viewUv = numValue
+      else if (name === 'order_convert_rate') orderConversionRate = numValue
+    }
+
+    if (payAmt > 0 || orderCount > 0) {
+      const order: LiveOrderMessage = {
+        msg_type: 'live_order',
+        nick_name: '',
+        msg_id: `core_${Date.now()}`,
+        order_status: orderCount > 0 ? '已付款' : '未知状态',
+        order_ts: Date.now(),
+        product_id: '',
+        product_title: `汇总-${orderCount}单`,
+        price: payAmt,
+      }
+      this.orderBuffer.push(order)
+    }
+
+    const conversion: LiveConversionStats = {
+      uvValue: viewUv > 0 ? payAmt / viewUv : 0,
+      fanGMVRatio: 0,
+      fanBuyerCount: 0,
+      avgOrderPrice: orderCount > 0 ? payAmt / orderCount : 0,
+      orderConversionRate: orderConversionRate > 0 ? orderConversionRate : (viewUv > 0 ? orderCount / viewUv : 0),
+    }
+    this.conversionBuffer.push(conversion)
+  }
+
+  private handleFiveMinData(data: any) {
+    const cards = data?.data?.card
+    if (!Array.isArray(cards)) return
+
+    let payAmt = 0
+    let orderCount = 0
+
+    for (const card of cards) {
+      const name = card.index_name
+      const value = card.change_value?.value ?? card.value?.value ?? 0
+      if (name === 'pay_amt') payAmt = typeof value === 'number' ? value : 0
+      else if (name === 'order_count') orderCount = typeof value === 'number' ? value : 0
+    }
+
+    if (payAmt > 0 || orderCount > 0) {
+      const order: LiveOrderMessage = {
+        msg_type: 'live_order',
+        nick_name: '',
+        msg_id: `5min_${Date.now()}`,
+        order_status: orderCount > 0 ? '已付款' : '未知状态',
+        order_ts: Date.now(),
+        product_id: '',
+        product_title: `近5分钟-${orderCount}单`,
+        price: payAmt,
+      }
+      this.orderBuffer.push(order)
+    }
+  }
+
+  private handleProductData(data: any) {
+    const productList = data?.data?.product_list
+    if (!Array.isArray(productList) || productList.length === 0) return
+
+    for (const product of productList) {
+      const order: LiveOrderMessage = {
+        msg_type: 'live_order',
+        nick_name: '',
+        msg_id: product.product_id?.toString() || '',
+        order_status: '已下单',
+        order_ts: Date.now(),
+        product_id: product.product_id?.toString() || '',
+        product_title: product.product_name || product.title || '',
+        price: product.price ?? 0,
+      }
+      this.orderBuffer.push(order)
+    }
+  }
+
+  private handleLiveBaseInfo(data: any) {
+    const info = data?.data
+    if (!info) return
   }
 
   private handleOverviewData(data: any) {
@@ -351,12 +501,12 @@ export class CompassListener implements ICommentListener {
     this.clearCollectedOrders()
     this.clearCollectedStats()
     await this.connectCompass()
-    this.listenResponse()
     this.startRealtimePush()
   }
 
   stopCommentListener() {
     this.stopRealtimePush()
+    this.emitSnapshot()
     this.compassPage?.removeAllListeners('response')
     this.compassPage?.close()
   }
@@ -366,6 +516,7 @@ export class CompassListener implements ICommentListener {
     this.realtimePushTimer = setInterval(() => {
       const trafficStats = this.getCollectedTraffic()
       const conversionStats = this.getCollectedConversion()
+      this.emitSnapshot()
       if (!trafficStats && !conversionStats) return
       const data = { trafficStats: trafficStats ?? undefined, conversionStats: conversionStats ?? undefined }
       if (this.onRealtimeData) {
@@ -373,6 +524,19 @@ export class CompassListener implements ICommentListener {
       }
       windowManager.send(IPC_CHANNELS.tasks.monitor.compassRealtimeData, data)
     }, 10000)
+  }
+
+  private emitSnapshot() {
+    const trafficStats = this.getCollectedTraffic()
+    const conversionStats = this.getCollectedConversion()
+    const hasData = !!trafficStats || !!conversionStats || this.orderBuffer.length > 0
+    if (!hasData) return
+
+    MonitorManager.saveCompassSnapshot(this.monitorTargetId || '__global__', {
+      tradeStats: this.getCollectedOrders(),
+      trafficStats: trafficStats ?? undefined,
+      conversionStats: conversionStats ?? undefined,
+    })
   }
 
   private stopRealtimePush() {

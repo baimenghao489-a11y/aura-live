@@ -12,6 +12,8 @@ export interface ContentMonitorTarget {
   checkIntervalSeconds: number
   isEnabled: boolean
   lastCheckAt?: number
+  isNotify: boolean
+  notifyScheduleTime?: string
   createdAt: number
   updatedAt: number
 }
@@ -58,7 +60,7 @@ interface ContentMonitorState {
   loaded: boolean
 
   loadTargets: () => Promise<void>
-  addTarget: (data: { platform: string; authorId: string; authorName: string; avatarUrl?: string; homeUrl?: string; checkIntervalSeconds?: number }) => Promise<ContentMonitorTarget>
+  addTarget: (data: { platform: string; authorId: string; authorName: string; avatarUrl?: string; homeUrl?: string; checkIntervalSeconds?: number; isNotify?: boolean; notifyScheduleTime?: string }) => Promise<ContentMonitorTarget>
   updateTarget: (id: string, updates: Partial<ContentMonitorTarget>) => Promise<boolean>
   deleteTarget: (id: string) => Promise<boolean>
 }

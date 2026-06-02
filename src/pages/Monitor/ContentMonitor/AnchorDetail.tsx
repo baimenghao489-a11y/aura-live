@@ -241,41 +241,40 @@ export default function AnchorDetail() {
           <>
             <ScrollArea className="max-h-[600px]">
               {records.map(record => (
-                <div key={record.id} className="flex items-start gap-3 py-3 px-4 border-b last:border-b-0 hover:bg-muted/40 transition-colors">
-                  {record.picUrl && (
+                <div key={record.id} className="grid grid-cols-[auto_1fr_auto] gap-3 py-3 px-4 border-b last:border-b-0 hover:bg-muted/40 transition-colors">
+                  {record.picUrl ? (
                     <img
                       src={record.picUrl}
                       alt=""
-                      className="w-16 h-16 rounded object-cover flex-shrink-0"
+                      className="w-16 h-16 rounded object-cover"
                       onError={e => { (e.target as HTMLImageElement).style.display = 'none' }}
                     />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {record.contentType === 'video' ? '📹' : '📄'}
-                      </span>
-                      <p className="text-sm font-medium truncate">{record.title || '(无标题)'}</p>
+                  ) : (
+                    <div className="w-16 h-16 rounded bg-muted flex items-center justify-center text-lg">
+                      📄
                     </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">{record.title || '(无标题)'}</p>
                     {record.description && (
                       <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{record.description}</p>
                     )}
                     <div className="flex items-center gap-3 mt-1">
                       <span className="text-xs text-muted-foreground">{formatTime(record.publishedAt || record.createdAt)}</span>
-                      {record.contentUrl && (
-                        <a
-                          href={record.contentUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-primary hover:underline inline-flex items-center gap-0.5"
-                          onClick={e => e.stopPropagation()}
-                        >
-                          查看原文 <ExternalLinkIcon className="h-3 w-3" />
-                        </a>
-                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 flex-shrink-0">
+                  <div className="flex items-center gap-1">
+                    {record.contentUrl && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs px-2 gap-1"
+                        onClick={() => window.open(record.contentUrl, '_blank')}
+                      >
+                        <ExternalLinkIcon className="h-3.5 w-3.5" />
+                        查看原文
+                      </Button>
+                    )}
                     {record.contentId && analysisTasks[record.contentId] && (
                       (() => {
                         const task = analysisTasks[record.contentId]
@@ -349,8 +348,7 @@ export default function AnchorDetail() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 text-xs px-2"
-                        title="视频分析"
+                        className="h-7 text-xs px-2 gap-1"
                         onClick={() => handleStartAnalysis(record)}
                         disabled={analyzingId === record.id}
                       >
@@ -366,29 +364,32 @@ export default function AnchorDetail() {
                         ) : (
                           <VideoIcon className="h-3.5 w-3.5" />
                         )}
+                        视频分析
                       </Button>
                     )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleDownload(record)}
-                      disabled={downloadingId === record.id}
-                      className="h-8 px-2"
-                      title="下载视频"
-                    >
-                      {downloadingId === record.id ? (
-                        downloadProgress[record.contentId!] !== undefined ? (
-                          <div className="flex items-center gap-1.5">
-                            <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
-                            <span className="text-[10px] font-mono text-muted-foreground">{downloadProgress[record.contentId!]}%</span>
-                          </div>
+                    {record.contentId && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDownload(record)}
+                        disabled={downloadingId === record.id}
+                        className="h-7 text-xs px-2 gap-1"
+                      >
+                        {downloadingId === record.id ? (
+                          downloadProgress[record.contentId!] !== undefined ? (
+                            <div className="flex items-center gap-1.5">
+                              <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
+                              <span className="text-[10px] font-mono text-muted-foreground">{downloadProgress[record.contentId!]}%</span>
+                            </div>
+                          ) : (
+                            <Loader2Icon className="h-4 w-4 animate-spin" />
+                          )
                         ) : (
-                          <Loader2Icon className="h-4 w-4 animate-spin" />
-                        )
-                      ) : (
-                        <DownloadIcon className="h-4 w-4" />
-                      )}
-                    </Button>
+                          <DownloadIcon className="h-3.5 w-3.5" />
+                        )}
+                        下载
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}

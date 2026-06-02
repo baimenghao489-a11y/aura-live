@@ -220,6 +220,9 @@ declare interface LiveMonitorTarget {
   interval?: number
   enableRecording?: boolean
   tags?: string[]
+  notifyOnLiveStart?: boolean
+  notifyOnLiveEnd?: boolean
+  notifyOnReview?: boolean
   createdAt: number
 }
 

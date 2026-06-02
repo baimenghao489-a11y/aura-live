@@ -1,4 +1,4 @@
-import { Loader2Icon, PlusIcon, RefreshCwIcon, Trash2Icon, InfoIcon, ExternalLinkIcon } from 'lucide-react'
+import { Loader2Icon, PlusIcon, RefreshCwIcon, Trash2Icon, InfoIcon, ExternalLinkIcon, BellIcon, BellOffIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Title } from '@/components/common/Title'
@@ -54,7 +54,7 @@ export default function ContentMonitorPage() {
   const navigate = useNavigate()
 
   const [showAddDialog, setShowAddDialog] = useState(false)
-  const [addForm, setAddForm] = useState({ platform: 'douyin', authorId: '', authorName: '', homeUrl: '' })
+  const [addForm, setAddForm] = useState({ platform: 'douyin', authorId: '', authorName: '', homeUrl: '', isNotify: true, notifyScheduleTime: '' })
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -73,9 +73,11 @@ export default function ContentMonitorPage() {
         authorId: addForm.authorId,
         authorName: addForm.authorName,
         homeUrl: addForm.homeUrl || undefined,
+        isNotify: addForm.isNotify,
+        notifyScheduleTime: addForm.notifyScheduleTime || undefined,
       })
       setShowAddDialog(false)
-      setAddForm({ platform: 'douyin', authorId: '', authorName: '', homeUrl: '' })
+      setAddForm({ platform: 'douyin', authorId: '', authorName: '', homeUrl: '', isNotify: true, notifyScheduleTime: '' })
       toast.success('添加成功')
     } catch (e: any) {
       toast.error(e.message || '添加失败')
@@ -141,6 +143,18 @@ export default function ContentMonitorPage() {
                         {platformLabels[target.platform] || target.platform}
                         <span className="mx-1">·</span>
                         ID: {target.authorId}
+                        {target.isNotify ? (
+                          <>
+                            <span className="mx-1">·</span>
+                            <BellIcon className="inline h-3 w-3 align-text-top text-primary" />
+                            {target.notifyScheduleTime && <span className="ml-1">{target.notifyScheduleTime}</span>}
+                          </>
+                        ) : (
+                          <>
+                            <span className="mx-1">·</span>
+                            <BellOffIcon className="inline h-3 w-3 align-text-top text-muted-foreground" />
+                          </>
+                        )}
                         <span className="mx-1">·</span>
                         每 {target.checkIntervalSeconds}s
                       </div>
@@ -223,6 +237,27 @@ export default function ContentMonitorPage() {
                 onChange={e => setAddForm({ ...addForm, homeUrl: e.target.value })}
                 placeholder="博主首页链接（选填）"
               />
+            </div>
+            <div className="space-y-3 border-t pt-4">
+              <Label>推送通知</Label>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  {addForm.isNotify ? <BellIcon className="h-4 w-4 text-primary" /> : <BellOffIcon className="h-4 w-4 text-muted-foreground" />}
+                  <span className="text-sm">{addForm.isNotify ? '检测到新内容时推送通知' : '不推送通知'}</span>
+                </div>
+                <Switch checked={addForm.isNotify} onCheckedChange={v => setAddForm({ ...addForm, isNotify: v })} />
+              </div>
+              {addForm.isNotify && (
+                <div className="flex items-center gap-2 pl-6">
+                  <Input
+                    type="time"
+                    value={addForm.notifyScheduleTime}
+                    onChange={e => setAddForm({ ...addForm, notifyScheduleTime: e.target.value })}
+                    className="w-[140px]"
+                  />
+                  <span className="text-xs text-muted-foreground">定时推送（留空则立即推送）</span>
+                </div>
+              )}
             </div>
           </div>
           <div className="flex justify-end gap-2">

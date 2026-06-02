@@ -508,7 +508,7 @@ export class DouyinLiveWS extends EventEmitter {
           if (seq) {
             this.emit('room_stats', {
               type: 'room_stats',
-              audienceCount: seq.total || 0,
+              audienceCount: Number(seq.total) || 0,
               timestamp: Date.now(),
             } as WSRoomStats)
           }
@@ -520,10 +520,10 @@ export class DouyinLiveWS extends EventEmitter {
             const s = stats as any
             const roomStats: WSRoomStats = {
               type: 'room_stats',
-              audienceCount: s.audienceCount || 0,
-              likeCount: s.likeCount || 0,
-              totalUserCount: s.totalUserCount || 0,
-              followCount: s.followCount || 0,
+              audienceCount: Number(s.total) || 0,
+              likeCount: Number(s.displayValue) || 0,
+              totalUserCount: Number(s.displayVersion) || 0,
+              followCount: 0,
               timestamp: Date.now(),
             }
             if (s.startTime) {

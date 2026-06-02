@@ -74,6 +74,11 @@ function createTables(sqlite: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_targets_account ON monitor_targets(account_id);
     CREATE INDEX IF NOT EXISTS idx_targets_platform ON monitor_targets(platform);
 
+    -- 迁移：添加推送配置列（如已存在则忽略）
+    ALTER TABLE monitor_targets ADD COLUMN notify_live_start INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE monitor_targets ADD COLUMN notify_live_end INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE monitor_targets ADD COLUMN notify_review INTEGER NOT NULL DEFAULT 0;
+
     CREATE TABLE IF NOT EXISTS monitor_history (
       id TEXT PRIMARY KEY,
       target_id TEXT NOT NULL,
@@ -418,6 +423,10 @@ function migrateDatabase(sqlite: Database.Database) {
   // 重置旧数据标记（之前 bug 导致新记录被错误标记为已下载）
   sqlite.exec(`UPDATE content_monitor_records SET is_downloaded = 0 WHERE is_downloaded = 1`)
 
+  // 兼容已有数据库：新增 is_notify 和 notify_schedule_time 列
+  try { sqlite.exec(`ALTER TABLE content_monitor_targets ADD COLUMN is_notify INTEGER NOT NULL DEFAULT 1`) } catch {}
+  try { sqlite.exec(`ALTER TABLE content_monitor_targets ADD COLUMN notify_schedule_time TEXT`) } catch {}
+
   // 兼容已有数据库：新增 video_tasks 表
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS video_tasks (
@@ -440,6 +449,11 @@ function migrateDatabase(sqlite: Database.Database) {
     CREATE INDEX IF NOT EXISTS idx_vt_history ON video_tasks(history_id);
     CREATE INDEX IF NOT EXISTS idx_vt_status ON video_tasks(status);
   `)
+
+  // 兼容已有数据库：新增 monitor_targets 推送配置列
+  try { sqlite.exec(`ALTER TABLE monitor_targets ADD COLUMN notify_live_start INTEGER NOT NULL DEFAULT 0`) } catch {}
+  try { sqlite.exec(`ALTER TABLE monitor_targets ADD COLUMN notify_live_end INTEGER NOT NULL DEFAULT 0`) } catch {}
+  try { sqlite.exec(`ALTER TABLE monitor_targets ADD COLUMN notify_review INTEGER NOT NULL DEFAULT 0`) } catch {}
 
   logger.info('数据库迁移完成')
 }

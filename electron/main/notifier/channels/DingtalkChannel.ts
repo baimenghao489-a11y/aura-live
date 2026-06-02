@@ -20,11 +20,13 @@ export class DingtalkChannel extends BaseChannel {
         url = `${webhookUrl}&timestamp=${timestamp}&sign=${sign}`
       }
 
+      const prefix = payload.type === 'content_monitor' ? '📢 内容监测' : '📊 直播回顾'
+      const title = `${prefix} · ${payload.hostName}`
       const content = formatMarkdown(payload)
       const body = {
         msgtype: 'markdown',
         markdown: {
-          title: `直播回顾 · ${payload.hostName}`,
+          title: title,
           text: content,
         },
       }

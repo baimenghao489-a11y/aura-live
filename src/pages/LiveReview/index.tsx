@@ -25,8 +25,9 @@ function formatDate(ts: number) {
 
 function formatDuration(seconds?: number) {
   if (!seconds) return '-'
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
+  const s = Math.floor(seconds / 1000)
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
   return h > 0 ? `${h}小时${m}分钟` : `${m}分钟`
 }
 

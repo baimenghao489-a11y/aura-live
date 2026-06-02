@@ -25,6 +25,7 @@ import type {
   ISendRedPacket,
 } from '../IPlatform'
 import { CompassListener, ControlListener } from './commentListener'
+import { monitorManager } from '#/monitor/MonitorManager'
 import { REGEXPS, SELECTORS, TEXTS, URLS } from './constant'
 import { douyinElementFinder as elementFinder } from './element-finder'
 
@@ -114,7 +115,9 @@ export class DouyinPlatform
     if (source === 'control') {
       this.commentListener = new ControlListener(page)
     } else {
-      this.commentListener = new CompassListener('douyin', page)
+      const { targets, monitoringIds } = monitorManager.getTargets()
+      const target = targets.find(t => monitoringIds.includes(t.id) && t.platform === 'douyin')
+      this.commentListener = new CompassListener('douyin', page, target?.id)
     }
     return this.commentListener.startCommentListener(onComment, source)
   }

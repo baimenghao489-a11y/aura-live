@@ -183,10 +183,15 @@ export class VideoAnalysisService {
       const framesDir = path.join(this.tempDir, `${taskId}_frames`)
       fs.mkdirSync(framesDir, { recursive: true })
 
-      const [audioPath, rawFrames] = await Promise.all([
+      const [audioPath, rawFrames, videoDurationMs] = await Promise.all([
         ffmpegService.extractAudio(videoPath, this.tempDir),
         ffmpegService.extractFrames(videoPath, framesDir, 3000),
+        ffmpegService.getDuration(videoPath).catch(() => 0),
       ])
+
+      if (videoDurationMs > 0) {
+        ctx.duration = videoDurationMs
+      }
 
       this.emitStageComplete(taskId, 'extracting', `音频提取完成，共 ${rawFrames.length} 个关键帧`)
 
@@ -316,7 +321,7 @@ export class VideoAnalysisService {
     }
 
     if (currentFrames.length > 0) {
-      const segEnd = duration > 0 ? Math.min(duration * 1000, currentFrames[currentFrames.length - 1].timestampMs + segmentDuration) : currentFrames[currentFrames.length - 1].timestampMs + segmentDuration
+      const segEnd = duration > 0 ? Math.min(duration, currentFrames[currentFrames.length - 1].timestampMs + segmentDuration) : currentFrames[currentFrames.length - 1].timestampMs + segmentDuration
       const segTranscript = this.getTranscriptForRange(transcript, segmentStart, segEnd)
       segments.push({
         startTime: segmentStart,
@@ -395,7 +400,7 @@ ${segData.transcript || '无'}
       return `[${fmt(s.startTime)}-${fmt(s.endTime)}]\n${frameDescs}\n文案: ${s.transcript || '无'}`
     }).join('\n\n')
 
-    const durationMin = history.duration ? Math.round(history.duration / 60) : 0
+    const durationMin = history.duration ? Math.round(history.duration / 60000) : 0
 
     const prompt = `你是一位顶级的短视频运营专家和爆款分析师。
 请分析以下视频的"爆款密码"——它为什么能火？能让人停留、点赞、转发的核心要素是什么？
@@ -476,7 +481,7 @@ ${segmentsSummary}
 
 ## 视频信息
 - 创作者：${history.hostName}
-- 视频时长：${history.duration ? Math.round(history.duration / 60) : '-'} 分钟
+- 视频时长：${history.duration ? Math.round(history.duration / 60000) : '-'} 分钟
 
 ## 完整口播文案
 ${fullTranscript || '（无语音内容）'}
@@ -566,7 +571,7 @@ ${segmentsSummary || '（无画面分析）'}
     segmentsSummary: string,
     viral: ViralAnalysis,
   ): Promise<{ success: boolean; review?: LiveReviewData; error?: string }> {
-    const durationMin = history.duration ? Math.round(history.duration / 60) : 0
+    const durationMin = history.duration ? Math.round(history.duration / 60000) : 0
 
     const promptParts: string[] = []
     promptParts.push(`你是一个专业的直播运营分析师。你需要结合视频画面分析结果、主播话术，进行深度复盘。

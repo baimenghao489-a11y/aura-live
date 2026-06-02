@@ -52,8 +52,9 @@ export function buildNotifyPayload(
   viewers: string,
   highlights: string[],
   suggestion: string,
+  type?: 'live_review' | 'content_monitor' | 'live_start' | 'live_end',
 ): NotifyPayload {
-  return { hostName, date, duration, platform, overview, gmv, uvValue, orders, viewers, highlights, suggestion }
+  return { type, hostName, date, duration, platform, overview, gmv, uvValue, orders, viewers, highlights, suggestion }
 }
 
 export async function notifyAll(payload: NotifyPayload): Promise<NotifyResult[]> {

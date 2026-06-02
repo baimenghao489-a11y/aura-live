@@ -22,6 +22,7 @@ import RecordingTasksPage from '@/pages/Record'
 import RecordingFilesPage from '@/pages/Record/RecordingFiles'
 import RecordingSettingsPage from '@/pages/Record/RecordingSettings'
 import RedPacket from '@/pages/RedPacket'
+import BusinessDataPage from '@/pages/BusinessData'
 import Settings from '@/pages/SettingsPage'
 import App from '../App'
 
@@ -37,6 +38,7 @@ export const router = createHashRouter([
       { path: '/auto-reply', element: <AutoReply /> },
       { path: '/auto-reply/settings', element: <AutoReplySettings /> },
       { path: '/red-packet', element: <RedPacket /> },
+      { path: '/business-data', element: <BusinessDataPage /> },
       { path: '/ai-chat', element: <AIChat /> },
 
       // 直播监控

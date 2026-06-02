@@ -27,6 +27,7 @@ export class RecordingManager {
 
   constructor() {
     this.loadPersistedData()
+    this.loadConfig()
   }
 
   private loadPersistedData(): void {

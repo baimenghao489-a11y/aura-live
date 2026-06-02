@@ -46,11 +46,9 @@ export default function MonitorHistoryDetailPage() {
   const record = history.find(r => r.id === historyId)
 
   useEffect(() => {
-    if (history.length === 0) {
-      setLoading(true)
-      loadHistory().finally(() => setLoading(false))
-    }
-  }, [])
+    setLoading(true)
+    loadHistory().finally(() => setLoading(false))
+  }, [historyId])
 
   if (loading) {
     return (

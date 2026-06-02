@@ -60,7 +60,13 @@ export const IPC_CHANNELS = {
       monitorEvent: 'tasks:monitor:monitorEvent',
       wsEvent: 'tasks:monitor:wsEvent',
     },
-    // 直播录制
+    // 经营数据采集
+    businessData: {
+      start: 'tasks:businessData:start',
+      stop: 'tasks:businessData:stop',
+      getStatus: 'tasks:businessData:getStatus',
+      dataUpdate: 'tasks:businessData:dataUpdate',
+    },
     recording: {
       start: 'tasks:recording:start',
       stop: 'tasks:recording:stop',

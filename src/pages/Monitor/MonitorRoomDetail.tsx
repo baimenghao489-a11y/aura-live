@@ -120,6 +120,7 @@ export default function MonitorRoomDetailPage() {
   const streamUrls: LiveStreamUrl[] = (baseInfo as any)?.streamUrls || []
 
   const viewerCount = maxViewerCount.current > rawViewer ? maxViewerCount.current : rawViewer
+  const liveViewerCount = wsOnlineCount || viewerCount
   const likeCount = maxLikeCount.current > rawLike ? maxLikeCount.current : rawLike
   const followerCount = maxFollowerCount.current > rawFollower ? maxFollowerCount.current : rawFollower
 
@@ -153,7 +154,7 @@ export default function MonitorRoomDetailPage() {
       <div className="grid grid-cols-2 gap-2">
         <div className="rounded-lg bg-muted/30 p-3 text-center">
           <EyeIcon className="h-4 w-4 mx-auto mb-1 text-blue-500" />
-          <div className="text-xl font-bold tabular-nums leading-none">{formatNumber(viewerCount)}</div>
+          <div className="text-xl font-bold tabular-nums leading-none">{formatNumber(liveViewerCount)}</div>
           <div className="text-[10px] text-muted-foreground mt-1">当前观看</div>
         </div>
         <div className="rounded-lg bg-muted/30 p-3 text-center">

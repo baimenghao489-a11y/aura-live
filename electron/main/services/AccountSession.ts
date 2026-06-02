@@ -30,6 +30,10 @@ export class AccountSession {
   private browserSession: BrowserSession | null = null
   private activeTasks: Map<LiveControlTask['type'], ITask> = new Map()
 
+  getBrowserSession(): BrowserSession | null {
+    return this.browserSession
+  }
+
   constructor(
     platformName: LiveControlPlatform,
     private account: Account,

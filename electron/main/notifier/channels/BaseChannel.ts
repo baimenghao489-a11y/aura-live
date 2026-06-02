@@ -1,4 +1,5 @@
 export interface NotifyPayload {
+  type?: 'live_review' | 'content_monitor' | 'live_start' | 'live_end'
   hostName: string
   date: string
   duration: string

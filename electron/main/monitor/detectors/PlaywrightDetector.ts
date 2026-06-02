@@ -159,19 +159,31 @@ export class DouyinDetector implements ILiveDetector {
               if (stats.audienceCount) {
                 this.wsAudienceCountCache.set(webId, stats.audienceCount)
               }
-            }
 
-            const evt: WSRealtimeEvent = {
-              targetId: roomId,
-              roomNum: webId,
-              hostName,
-              platform: 'douyin',
-              onlineCount: finalViewerCount,
-              startTime: this.startTimes.get(webId),
-              messages: [convertWSMessage(msg)],
-              likeCount: finalLikeCount,
+              const evt: WSRealtimeEvent = {
+                targetId: roomId,
+                roomNum: webId,
+                hostName,
+                platform: 'douyin',
+                onlineCount: stats.audienceCount || 0,
+                startTime: this.startTimes.get(webId),
+                messages: [],
+                likeCount: stats.likeCount || 0,
+              }
+              windowManager.send(IPC_CHANNELS.tasks.monitor.wsEvent, evt)
+            } else {
+              const evt: WSRealtimeEvent = {
+                targetId: roomId,
+                roomNum: webId,
+                hostName,
+                platform: 'douyin',
+                onlineCount: this.wsAudienceCountCache.get(webId) || 0,
+                startTime: this.startTimes.get(webId),
+                messages: [convertWSMessage(msg)],
+                likeCount: this.wsLikeCountCache.get(webId) || 0,
+              }
+              windowManager.send(IPC_CHANNELS.tasks.monitor.wsEvent, evt)
             }
-            windowManager.send(IPC_CHANNELS.tasks.monitor.wsEvent, evt)
           })
 
           ws.on('error', () => {})

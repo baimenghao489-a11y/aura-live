@@ -26,6 +26,8 @@ export interface ContentMonitorTargetData {
   checkIntervalSeconds: number
   isEnabled: boolean
   lastCheckAt?: number
+  isNotify: boolean
+  notifyScheduleTime?: string
   createdAt: number
   updatedAt: number
 }
@@ -79,6 +81,8 @@ function targetRowToData(row: ContentMonitorTargetRow): ContentMonitorTargetData
     checkIntervalSeconds: row.checkIntervalSeconds,
     isEnabled: row.isEnabled === 1,
     lastCheckAt: row.lastCheckAt || undefined,
+    isNotify: row.isNotify !== 0,
+    notifyScheduleTime: row.notifyScheduleTime || undefined,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -137,6 +141,8 @@ export function insertTarget(data: {
   homeUrl?: string
   checkIntervalSeconds?: number
   isEnabled?: boolean
+  isNotify?: boolean
+  notifyScheduleTime?: string
 }): ContentMonitorTargetData {
   const db = getDb()
   const now = Date.now()
@@ -150,6 +156,8 @@ export function insertTarget(data: {
     homeUrl: data.homeUrl || null,
     checkIntervalSeconds: data.checkIntervalSeconds ?? 300,
     isEnabled: data.isEnabled !== false ? 1 : 0,
+    isNotify: data.isNotify !== false ? 1 : 0,
+    notifyScheduleTime: data.notifyScheduleTime || null,
     lastCheckAt: null,
     createdAt: now,
     updatedAt: now,
@@ -170,6 +178,8 @@ export function updateTarget(id: string, updates: Partial<ContentMonitorTargetDa
   if (updates.homeUrl !== undefined) data.homeUrl = updates.homeUrl || null
   if (updates.checkIntervalSeconds !== undefined) data.checkIntervalSeconds = updates.checkIntervalSeconds
   if (updates.isEnabled !== undefined) data.isEnabled = updates.isEnabled ? 1 : 0
+  if (updates.isNotify !== undefined) data.isNotify = updates.isNotify ? 1 : 0
+  if (updates.notifyScheduleTime !== undefined) data.notifyScheduleTime = updates.notifyScheduleTime || null
   const result = db.update(contentMonitorTargets).set(data).where(eq(contentMonitorTargets.id, id)).run()
   return result.changes > 0
 }

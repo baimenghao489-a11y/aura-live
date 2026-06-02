@@ -100,6 +100,18 @@ export interface IpcChannels {
   // 一键发红包
   [IPC_CHANNELS.tasks.redPacket.send]: (accountId: string, duration: string) => boolean
 
+  // 经营数据采集
+  [IPC_CHANNELS.tasks.businessData.start]: (accountId: string, platform: string) => boolean
+  [IPC_CHANNELS.tasks.businessData.stop]: () => boolean
+  [IPC_CHANNELS.tasks.businessData.getStatus]: () => {
+    running: boolean
+    platform: string | null
+    startedAt: number | null
+    roomId: string | null
+    roomName: string | null
+  }
+  [IPC_CHANNELS.tasks.businessData.dataUpdate]: (data: any) => void
+
   // 直播监控
   [IPC_CHANNELS.tasks.monitor.addTarget]: (target: LiveMonitorTarget) => { ok: boolean; error?: string }
   [IPC_CHANNELS.tasks.monitor.removeTarget]: (targetId: string) => void

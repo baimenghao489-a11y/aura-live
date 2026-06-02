@@ -4,7 +4,7 @@ import * as contentMonitorDao from '#/database/dao/contentMonitorDao'
 import { buildNotifyPayload, notifyAll } from '#/notifier/NotifierManager'
 import { downloadDouyinVideo } from './DouyinContentFetcher'
 import { VideoAnalysisService } from '#/services/VideoAnalysisService'
-import { videoTaskDao } from '#/database'
+import { videoTaskDao, liveReviewDao } from '#/database'
 import { decrypt } from '#/utils'
 import * as aiProviderConfigDao from '#/database/dao/aiProviderConfigDao'
 
@@ -40,6 +40,8 @@ class ContentMonitorManager {
     avatarUrl?: string
     homeUrl?: string
     checkIntervalSeconds?: number
+    isNotify?: boolean
+    notifyScheduleTime?: string
   }): ReturnType<typeof contentMonitorDao.insertTarget> {
     const target = contentMonitorDao.insertTarget(data)
     if (target.isEnabled) {
@@ -154,22 +156,50 @@ class ContentMonitorManager {
       publishedAt: item.timestamp,
     })
 
-    notifyAll(buildNotifyPayload(
-      `${target.authorName} 发布了新内容`,
+    this.notifyNewContent(target, item)
+  }
+
+  private pendingNotifications: Array<{ time: string; payload: ReturnType<typeof buildNotifyPayload> }> = []
+  private scheduledPushTimer: ReturnType<typeof setInterval> | null = null
+
+  private ensureScheduledPush(): void {
+    if (this.scheduledPushTimer) return
+    this.scheduledPushTimer = setInterval(() => {
+      const now = new Date()
+      const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      const toPush = this.pendingNotifications.filter(n => n.time === currentTime)
+      if (toPush.length === 0) return
+
+      this.pendingNotifications = this.pendingNotifications.filter(n => n.time !== currentTime)
+      for (const item of toPush) {
+        notifyAll(item.payload)
+      }
+    }, 60000)
+  }
+
+  private notifyNewContent(target: contentMonitorDao.ContentMonitorTargetData, item: ContentItem): void {
+    if (!target.isNotify) return
+
+    const payload = buildNotifyPayload(
+      target.authorName,
       new Date().toLocaleDateString('zh-CN'),
       '',
       target.platform,
-      item.title || '发布了新动态',
+      item.title || '新内容',
       '',
       '',
       '',
       '',
       [],
       '',
-    ))
+      'content_monitor',
+    )
 
-    if (target.platform === 'douyin' && item.downloadUrl && item.title) {
-      this.scheduleVideoAnalysis(target, item)
+    if (target.notifyScheduleTime) {
+      this.pendingNotifications.push({ time: target.notifyScheduleTime, payload })
+      this.ensureScheduledPush()
+    } else {
+      notifyAll(payload)
     }
   }
 
@@ -259,6 +289,31 @@ class ContentMonitorManager {
         })
       } else {
         logger.info(`视频拉片分析完成: ${item.id}`)
+
+        const updatedTask = videoTaskDao.getTaskById(task.id)
+        const reviewId = updatedTask?.reviewId
+        let analysisSummary = ''
+        if (reviewId) {
+          const review = liveReviewDao.getReviewById(reviewId)
+          if (review) {
+            analysisSummary = review.overview || review.summaryJson.slice(0, 500)
+          }
+        }
+
+        notifyAll(buildNotifyPayload(
+          target.authorName,
+          new Date().toLocaleDateString('zh-CN'),
+          '',
+          target.platform,
+          `📝 ${item.title || '新视频'}\n\n${analysisSummary}`,
+          '',
+          '',
+          '',
+          '',
+          [],
+          '',
+          'content_monitor',
+        ))
       }
     } catch (error) {
       logger.error(`视频拉片分析失败: ${target.authorName}/${item.id}`, error)

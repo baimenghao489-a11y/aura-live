@@ -46,16 +46,17 @@ export async function fetchDouyinUserPosts(secUserId: string, authorName: string
         'Accept-Language': 'zh-CN,zh;q=0.9',
         'Cookie': cookie || '',
       },
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(20000),
     })
 
     if (!resp.ok) {
-      logger.warn(`抖音内容获取失败: ${resp.status} ${resp.statusText}`)
+      logger.warn(`抖音内容获取失败: ${authorName} status=${resp.status}`)
       return []
     }
 
     const data = await resp.json() as {
       status_code?: number
+      status_msg?: string
       aweme_list?: Array<{
         aweme_id: string
         desc?: string
@@ -70,8 +71,13 @@ export async function fetchDouyinUserPosts(secUserId: string, authorName: string
       }>
     }
 
-    if (data.status_code !== 0 || !data.aweme_list) {
-      logger.warn(`抖音内容获取异常: status_code=${data.status_code}`)
+    if (data.status_code !== 0) {
+      logger.warn(`抖音内容获取异常: ${authorName} status_code=${data.status_code} msg=${data.status_msg || ''}`)
+      return []
+    }
+
+    if (!data.aweme_list) {
+      logger.warn(`抖音内容获取异常: ${authorName} aweme_list 为空`)
       return []
     }
 

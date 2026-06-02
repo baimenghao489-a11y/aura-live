@@ -5,8 +5,11 @@ export const URLS = {
   LOGIN_PAGE: 'https://buyin.jinritemai.com/mpa/account/login?log_out=1&type=24',
   /** 百应的电商罗盘主页 */
   COMPASS_INDEX: 'https://compass.jinritemai.com/talent',
+  /** 百应电商罗盘 - 直播概览页 */
+  COMPASS_LIVE_OVERVIEW: 'https://compass.jinritemai.com/talent/live-overview',
+  /** 百应电商大屏（新版） */
   COMPASS_SCREEN_WITH_LIVE_ROOM_ID:
-    'https://compass.jinritemai.com/screen/anchor/talent?live_room_id=',
+    'https://compass.jinritemai.com/screen/live/talent?live_room_id=',
 } as const
 
 export const REGEXPS = {

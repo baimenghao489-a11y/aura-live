@@ -295,5 +295,19 @@ function rowToRecord(row: MonitorHistoryRow): MonitorHistoryRecord {
     }
   }
 
+  {
+    const db = getDb()
+    const cs = db.select().from(conversionStats).where(eq(conversionStats.historyId, row.id)).get() as any
+    if (cs) {
+      record.conversionStats = {
+        uvValue: cs.uvValue,
+        fanGMVRatio: cs.fanGMVRatio,
+        fanBuyerCount: cs.fanBuyerCount,
+        avgOrderPrice: cs.avgOrderPrice,
+        orderConversionRate: cs.orderConversionRate,
+      }
+    }
+  }
+
   return record
 }

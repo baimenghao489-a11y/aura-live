@@ -4,6 +4,7 @@ import type { PlatformError } from '#/errors/PlatformError'
 import type { BrowserSession } from '#/managers/BrowserSessionManager'
 import { DouyinPlatform } from '../douyin'
 import { CompassListener, ControlListener } from '../douyin/commentListener'
+import { monitorManager } from '#/monitor/MonitorManager'
 // 百应和抖店共用
 import { connect, ensurePage, openUrlByElement } from '../helper'
 import type {
@@ -102,7 +103,9 @@ export class BuyinPlatform
     if (source === 'control') {
       this.commentListener = new ControlListener(page)
     } else {
-      this.commentListener = new CompassListener('buyin', page)
+      const { targets, monitoringIds } = monitorManager.getTargets()
+      const target = targets.find(t => monitoringIds.includes(t.id) && t.platform === 'buyin')
+      this.commentListener = new CompassListener('buyin', page, target?.id)
     }
     return this.commentListener.startCommentListener(onComment, source)
   }

@@ -4,14 +4,18 @@ export const URLS = {
     'https://fxg.jinritemai.com/login/common?extra=%7B%22target_url%22%3A%22https%3A%2F%2Ffxg.jinritemai.com%2Fffa%2Fbuyin%2Fdashboard%2Flive%2Fcontrol%22%7D',
   /** 抖店的电商罗盘主页 */
   DOUYIN_COMPASS_INDEX_PREFIX: 'https://compass.jinritemai.com/shop',
-  /** 抖店电商大屏（主播版） */
+  /** 抖店电商罗盘 - 直播概览页（新版中间页） */
+  DOUYIN_COMPASS_LIVE_OVERVIEW: 'https://compass.jinritemai.com/shop/live-overview',
+  /** 抖店电商大屏（新版） */
   DOUYIN_COMPASS_SCREEN_WITH_LIVE_ROOM_ID:
-    'https://compass.jinritemai.com/screen/anchor/shop?live_room_id=',
+    'https://compass.jinritemai.com/screen/live/shop?live_room_id=',
   /** 巨量百应的电商罗盘主页 */
   BUYIN_COMPASS_INDEX_PREFIX: 'https://compass.jinritemai.com/talent',
-  /** 巨量百应电商大屏（主播版） */
+  /** 巨量百应电商罗盘 - 直播概览页 */
+  BUYIN_COMPASS_LIVE_OVERVIEW: 'https://compass.jinritemai.com/talent/live-overview',
+  /** 巨量百应电商大屏（新版） */
   BUYIN_COMPASS_SCREEN_WITH_LIVE_ROOM_ID:
-    'https://compass.jinritemai.com/screen/anchor/talent?live_room_id=',
+    'https://compass.jinritemai.com/screen/live/talent?live_room_id=',
 } as const
 
 export const REGEXPS = {

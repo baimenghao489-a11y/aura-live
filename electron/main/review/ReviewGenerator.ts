@@ -108,7 +108,8 @@ export class ReviewGenerator {
     history: MonitorHistoryRecord,
     hd: ReturnType<typeof this.extractHighlightData>,
   ): string {
-    const durationMin = history.duration ? Math.round(history.duration / 60) : 0
+    const durationSeconds = history.duration ? Math.floor(history.duration / 1000) : 0
+    const durationMin = Math.round(durationSeconds / 60)
     const startStr = new Date(history.startTime).toLocaleString('zh-CN')
     const endStr = history.endTime ? new Date(history.endTime).toLocaleString('zh-CN') : '未知'
 

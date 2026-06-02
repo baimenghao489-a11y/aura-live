@@ -20,6 +20,7 @@ import { registerNotifierIPC } from './notifier'
 import { registerContentMonitorIPC } from './contentMonitor'
 import { registerSnapshotIPC } from './snapshot'
 import { registerFFmpegIPC } from './ffmpeg'
+import { setupBusinessDataIpcHandlers } from './businessData'
 
 setupLiveControlIpcHandlers()
 setupAIChatIpcHandlers()
@@ -43,3 +44,4 @@ registerAutoReplyRuleIPC()
 registerChatHistoryIPC()
 registerSnapshotIPC()
 registerFFmpegIPC()
+setupBusinessDataIpcHandlers()

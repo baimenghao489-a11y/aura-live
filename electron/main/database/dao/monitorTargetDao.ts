@@ -13,6 +13,9 @@ export interface MonitorTargetRow {
   enableRecording: number
   tags: string | null
   isRunning: number
+  notifyLiveStart: number
+  notifyLiveEnd: number
+  notifyReview: number
   createdAt: number
   updatedAt: number
 }
@@ -27,6 +30,9 @@ function rowToTarget(row: MonitorTargetRow): LiveMonitorTarget {
     interval: row.intervalSeconds,
     enableRecording: row.enableRecording === 1,
     tags: row.tags ? JSON.parse(row.tags) : undefined,
+    notifyOnLiveStart: row.notifyLiveStart === 1,
+    notifyOnLiveEnd: row.notifyLiveEnd === 1,
+    notifyOnReview: row.notifyReview === 1,
     createdAt: row.createdAt,
   }
 }
@@ -62,6 +68,9 @@ export function insertTarget(target: LiveMonitorTarget): LiveMonitorTarget {
     enableRecording: target.enableRecording ? 1 : 0,
     tags: target.tags ? JSON.stringify(target.tags) : null,
     isRunning: 0,
+    notifyLiveStart: target.notifyOnLiveStart ? 1 : 0,
+    notifyLiveEnd: target.notifyOnLiveEnd ? 1 : 0,
+    notifyReview: target.notifyOnReview ? 1 : 0,
     createdAt: target.createdAt || now,
     updatedAt: now,
   }).run()
@@ -78,6 +87,9 @@ export function updateTarget(id: string, updates: Partial<LiveMonitorTarget>): b
   if (updates.interval !== undefined) data.intervalSeconds = updates.interval
   if (updates.enableRecording !== undefined) data.enableRecording = updates.enableRecording ? 1 : 0
   if (updates.tags !== undefined) data.tags = JSON.stringify(updates.tags)
+  if (updates.notifyOnLiveStart !== undefined) data.notifyLiveStart = updates.notifyOnLiveStart ? 1 : 0
+  if (updates.notifyOnLiveEnd !== undefined) data.notifyLiveEnd = updates.notifyOnLiveEnd ? 1 : 0
+  if (updates.notifyOnReview !== undefined) data.notifyReview = updates.notifyOnReview ? 1 : 0
   const result = db.update(monitorTargets).set(data).where(eq(monitorTargets.id, id)).run()
   return result.changes > 0
 }

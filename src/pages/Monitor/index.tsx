@@ -1,10 +1,13 @@
-import { HistoryIcon, ListVideoIcon, PlusIcon, PlayIcon, SquareIcon, Trash2Icon, Loader2Icon, PencilIcon, BarChart3Icon, ExternalLinkIcon, MonitorIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
+import { HistoryIcon, ListVideoIcon, PlusIcon, PlayIcon, SquareIcon, Trash2Icon, Loader2Icon, PencilIcon, BarChart3Icon, ExternalLinkIcon, MonitorIcon, ChevronLeftIcon, ChevronRightIcon, TrendingUpIcon, BellIcon } from 'lucide-react'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Title } from '@/components/common/Title'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Switch } from '@/components/ui/switch'
+import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/useToast'
 import { useMonitorActions, useMonitorEvents, useMonitorStore, useMonitorSync } from '@/hooks/useMonitor'
 
@@ -34,10 +37,11 @@ export default function MonitorPage() {
   const navigate = useNavigate()
   const { loadHistory } = useMonitorEvents()
   useMonitorSync()
-  const { handleStartMonitor, handleStopMonitor, handleRemoveTarget } = useMonitorActions()
+  const { handleStartMonitor, handleStopMonitor, handleRemoveTarget, handleUpdateTarget } = useMonitorActions()
   const { toast } = useToast()
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({})
   const [page, setPage] = useState(1)
+  const [pushDialogTarget, setPushDialogTarget] = useState<LiveMonitorTarget | null>(null)
   const PAGE_SIZE = 15
 
   const paginatedTargets = useMemo(() => {
@@ -85,6 +89,10 @@ export default function MonitorPage() {
             <HistoryIcon className="mr-1.5 h-4 w-4" />
             监控历史
           </Button>
+          <Button variant="outline" size="sm" onClick={() => navigate('/business-data')}>
+            <TrendingUpIcon className="mr-1.5 h-4 w-4" />
+            经营数据
+          </Button>
           <Button size="sm" onClick={() => navigate('/monitor/add')}>
             <PlusIcon className="mr-1.5 h-4 w-4" />
             添加监控
@@ -123,10 +131,16 @@ export default function MonitorPage() {
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <ListVideoIcon className="h-12 w-12 text-muted-foreground/50 mb-4" />
             <p className="text-muted-foreground mb-4">还没有添加任何监控目标</p>
-            <Button onClick={() => navigate('/monitor/add')}>
-              <PlusIcon className="mr-1.5 h-4 w-4" />
-              添加第一个监控
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button onClick={() => navigate('/monitor/add')}>
+                <PlusIcon className="mr-1.5 h-4 w-4" />
+                添加第一个监控
+              </Button>
+              <Button variant="outline" onClick={() => navigate('/business-data')}>
+                <TrendingUpIcon className="mr-1.5 h-4 w-4" />
+                经营数据采集
+              </Button>
+            </div>
           </CardContent>
         </Card>
       ) : (
@@ -255,6 +269,15 @@ export default function MonitorPage() {
                           variant="ghost"
                           size="sm"
                           className="h-7 px-2"
+                          onClick={() => setPushDialogTarget(target)}
+                          title="推送设置"
+                        >
+                          <BellIcon className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-7 px-2"
                           onClick={() => navigate(`/monitor/edit/${target.id}`)}
                         >
                           <PencilIcon className="h-3.5 w-3.5" />
@@ -321,6 +344,72 @@ export default function MonitorPage() {
           )}
         </div>
       )}
+
+      <Dialog open={!!pushDialogTarget} onOpenChange={v => !v && setPushDialogTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <BellIcon className="h-4 w-4" />
+              推送配置
+            </DialogTitle>
+            <DialogDescription>
+              配置「{pushDialogTarget?.alias || pushDialogTarget?.hostName || ''}」的推送通知
+            </DialogDescription>
+          </DialogHeader>
+          {pushDialogTarget && (
+            <div className="space-y-5 py-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="font-medium">开播推送</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    开播时推送主播名称、开播时间、直播间标题
+                  </p>
+                </div>
+                <Switch
+                  checked={!!pushDialogTarget.notifyOnLiveStart}
+                  onCheckedChange={async v => {
+                    await handleUpdateTarget(pushDialogTarget.id, { notifyOnLiveStart: v })
+                    setPushDialogTarget(prev => prev ? { ...prev, notifyOnLiveStart: v } : null)
+                    toast.success(v ? '已开启开播推送' : '已关闭开播推送')
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="font-medium">下播推送</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    下播时推送主播名称、下播时间、直播时长、GMV
+                  </p>
+                </div>
+                <Switch
+                  checked={!!pushDialogTarget.notifyOnLiveEnd}
+                  onCheckedChange={async v => {
+                    await handleUpdateTarget(pushDialogTarget.id, { notifyOnLiveEnd: v })
+                    setPushDialogTarget(prev => prev ? { ...prev, notifyOnLiveEnd: v } : null)
+                    toast.success(v ? '已开启下播推送' : '已关闭下播推送')
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label className="font-medium">直播回顾推送</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    AI 分析完成后自动推送（回顾生成需一定时间，请耐心等待）
+                  </p>
+                </div>
+                <Switch
+                  checked={!!pushDialogTarget.notifyOnReview}
+                  onCheckedChange={async v => {
+                    await handleUpdateTarget(pushDialogTarget.id, { notifyOnReview: v })
+                    setPushDialogTarget(prev => prev ? { ...prev, notifyOnReview: v } : null)
+                    toast.success(v ? '已开启回顾推送' : '已关闭回顾推送')
+                  }}
+                />
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

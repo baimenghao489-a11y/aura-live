@@ -5,6 +5,7 @@ import { LiveMonitor } from './LiveMonitor'
 import { recordingManager } from '#/recording/RecordingManager'
 import type { LiveStatusCallback } from './LiveMonitor'
 import { monitorTargetDao, monitorHistoryDao, snapshotDao } from '#/database'
+import { buildNotifyPayload, notifyAll } from '#/notifier/NotifierManager'
 
 const logger = createLogger('MonitorManager')
 
@@ -15,6 +16,44 @@ export class MonitorManager {
   private history: MonitorHistoryRecord[] = []
   private dataSnapshots: Map<string, LiveRoomData> = new Map()
   private initialized = false
+
+  /** 监控启动/停止时的外部钩子 */
+  private static startHooks: ((target: LiveMonitorTarget) => void)[] = []
+  private static stopHooks: ((targetId: string) => void)[] = []
+
+  static addStartHook(cb: (target: LiveMonitorTarget) => void): void {
+    this.startHooks.push(cb)
+  }
+
+  static addStopHook(cb: (targetId: string) => void): void {
+    this.stopHooks.push(cb)
+  }
+
+  /** 罗盘数据暂存，keyed by targetId 或 hostName，下次 live_end 时消费 */
+  private static compassSnapshotStore = new Map<string, {
+    tradeStats?: LiveTradeStats
+    trafficStats?: LiveTrafficStats
+    conversionStats?: LiveConversionStats
+  }>()
+
+  static saveCompassSnapshot(key: string, data: {
+    tradeStats?: LiveTradeStats
+    trafficStats?: LiveTrafficStats
+    conversionStats?: LiveConversionStats
+  }): void {
+    const existing = this.compassSnapshotStore.get(key) || {}
+    this.compassSnapshotStore.set(key, { ...existing, ...data })
+  }
+
+  private static consumeCompassSnapshot(key: string): {
+    tradeStats?: LiveTradeStats
+    trafficStats?: LiveTrafficStats
+    conversionStats?: LiveConversionStats
+  } | null {
+    const data = this.compassSnapshotStore.get(key)
+    if (data) this.compassSnapshotStore.delete(key)
+    return data || null
+  }
 
   constructor() {}
 
@@ -90,6 +129,23 @@ export class MonitorManager {
         logger.info(`自动录制: ${event.data.hostName} (${event.targetId})`)
         recordingManager.startRecording(event.targetId, bestUrl, event.data.hostName, event.data.platform)
       }
+
+      // 开播推送
+      if (target?.notifyOnLiveStart) {
+        const hostName = event.data.hostName || target.hostName
+        const now = new Date()
+        notifyAll(buildNotifyPayload(
+          hostName,
+          now.toLocaleString('zh-CN'),
+          '',
+          event.data.platform || target.platform,
+          event.data.roomName || event.data.title || '',
+          '', '', '', '',
+          [`开播时间: ${now.toLocaleTimeString('zh-CN')}`],
+          '',
+          'live_start',
+        ))
+      }
     }
 
     if (event.type === 'live_end') {
@@ -107,12 +163,45 @@ export class MonitorManager {
         endTime: event.timestamp,
         duration: event.data?.startTime ? event.timestamp - event.data.startTime : undefined,
       }
+
+      const compassData = MonitorManager.consumeCompassSnapshot(event.targetId)
+        || MonitorManager.consumeCompassSnapshot(hostName)
+        || MonitorManager.consumeCompassSnapshot('__global__')
+      if (compassData) {
+        if (compassData.tradeStats) record.tradeStats = compassData.tradeStats
+        if (compassData.trafficStats) record.trafficStats = compassData.trafficStats
+        if (compassData.conversionStats) record.conversionStats = compassData.conversionStats
+      }
+
       this.history.unshift(record)
       try {
         monitorHistoryDao.insertHistory(record)
         this.trimHistory()
       } catch (err) {
         logger.error('保存监控历史失败', err)
+      }
+
+      // 下播推送
+      if (target?.notifyOnLiveEnd) {
+        const hostName = event.data?.hostName || lastSnapshot?.hostName || target?.alias || target?.hostName || ''
+        const startTime = event.data?.startTime
+        const duration = startTime ? Math.floor((event.timestamp - startTime) / 1000) : 0
+        const durationStr = duration > 3600
+          ? `${Math.floor(duration / 3600)}h${Math.floor((duration % 3600) / 60)}min`
+          : `${Math.floor(duration / 60)}min`
+        const gmv = record.tradeStats ? `¥${record.tradeStats.paidGMV.toFixed(2)}` : ''
+        const orders = record.tradeStats ? `${record.tradeStats.paidOrders} 单` : ''
+        notifyAll(buildNotifyPayload(
+          hostName,
+          new Date().toLocaleString('zh-CN'),
+          durationStr,
+          platform,
+          '',
+          gmv, '', orders, '',
+          startTime ? [`开播: ${new Date(startTime).toLocaleTimeString('zh-CN')}`, `下播: ${new Date(event.timestamp).toLocaleTimeString('zh-CN')}`] : [],
+          '',
+          'live_end',
+        ))
       }
     }
     if (event.type === 'data_snapshot' && event.data) {
@@ -243,6 +332,11 @@ export class MonitorManager {
     monitor.start()
     this.monitors.set(targetId, monitor)
 
+    // 通知外部钩子（如自动启动罗盘数据采集）
+    for (const hook of MonitorManager.startHooks) {
+      try { hook(target) } catch (err) { logger.error('startHook 异常', err) }
+    }
+
     try {
       monitorTargetDao.setTargetRunning(targetId, true)
     } catch (err) {
@@ -267,6 +361,11 @@ export class MonitorManager {
     this.monitors.delete(targetId)
     this.dataSnapshots.delete(targetId)
     recordingManager.stopRecording(targetId)
+
+    // 通知外部钩子（如停止罗盘数据采集）
+    for (const hook of MonitorManager.stopHooks) {
+      try { hook(targetId) } catch (err) { logger.error('stopHook 异常', err) }
+    }
 
     try {
       monitorTargetDao.setTargetRunning(targetId, false)

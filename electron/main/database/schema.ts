@@ -25,6 +25,9 @@ export const monitorTargets = sqliteTable('monitor_targets', {
   enableRecording: integer('enable_recording').notNull().default(0),
   tags: text('tags'),
   isRunning: integer('is_running').notNull().default(0),
+  notifyLiveStart: integer('notify_live_start').notNull().default(0),
+  notifyLiveEnd: integer('notify_live_end').notNull().default(0),
+  notifyReview: integer('notify_review').notNull().default(0),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 }, (table) => [
@@ -270,6 +273,8 @@ export const contentMonitorTargets = sqliteTable('content_monitor_targets', {
   checkIntervalSeconds: integer('check_interval_seconds').notNull().default(300),
   isEnabled: integer('is_enabled').notNull().default(1),
   lastCheckAt: integer('last_check_at'),
+  isNotify: integer('is_notify').notNull().default(1),
+  notifyScheduleTime: text('notify_schedule_time'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 }, (table) => [

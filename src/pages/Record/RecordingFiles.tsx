@@ -46,17 +46,19 @@ function TaskStatusBadge({ task }: { task: VideoTaskData }) {
   }
   if (task.status === 'failed') {
     return (
-      <Tooltip>
-        <TooltipTrigger>
-          <Badge variant="outline" className="text-red-500 border-red-500/50 bg-red-500/5">
-            <XCircleIcon className="h-3 w-3 mr-1" />
-            分析失败
-          </Badge>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p className="text-xs max-w-[200px]">{task.errorMessage || '未知错误'}</p>
-        </TooltipContent>
-      </Tooltip>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger>
+            <Badge variant="outline" className="text-red-500 border-red-500/50 bg-red-500/5">
+              <XCircleIcon className="h-3 w-3 mr-1" />
+              分析失败
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p className="text-xs max-w-[200px]">{task.errorMessage || '未知错误'}</p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     )
   }
   return (

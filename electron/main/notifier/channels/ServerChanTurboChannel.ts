@@ -11,7 +11,32 @@ export class ServerChanTurboChannel extends BaseChannel {
         return this.fail('未配置 SendKey')
       }
 
-      const content = `📊 **直播回顾 · ${payload.hostName}**
+      const prefixMap: Record<string, string> = {
+        live_start: '🔴 开播',
+        live_end: '⏹ 下播',
+        live_review: '📊 回顾',
+        content_monitor: '📢 内容',
+      }
+      const prefix = prefixMap[payload.type || 'live_review'] || '📊 回顾'
+      const title = `${prefix} · ${payload.hostName}`
+
+      let content: string
+      if (payload.type === 'live_start') {
+        content = `**${title}**
+
+📺 ${payload.overview || ''}
+🕐 开播：${payload.date}
+📡 平台：${payload.platform}`
+      } else if (payload.type === 'live_end') {
+        content = `**${title}**
+
+⏱ 直播时长：${payload.duration || '-'}
+💰 GMV：${payload.gmv || '-'}
+📦 订单：${payload.orders || '-'}
+
+💡 AI 回顾正在生成中，完成后会自动推送`
+      } else {
+        content = `**${title}**
 
 ${payload.overview}
 
@@ -26,12 +51,13 @@ ${payload.overview}
 ${payload.suggestion}
 
 📅 ${payload.date} ⏱ ${payload.duration}`
+      }
 
       const resp = await fetch(`https://sctapi.ftqq.com/${sendKey}.send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: `📊 直播回顾 · ${payload.hostName}`,
+          title,
           desp: content,
         }),
       })

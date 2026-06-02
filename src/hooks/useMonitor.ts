@@ -233,6 +233,16 @@ export function useMonitorEvents() {
         duration: event.data.startTime ? event.timestamp - event.data.startTime : undefined,
       }
       addHistoryRecord(record)
+      setTimeout(async () => {
+        try {
+          const backendHistory = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getHistory)
+          if (backendHistory?.length > 0) {
+            setHistory(backendHistory)
+          }
+        } catch (err) {
+          console.error('刷新历史记录失败:', err)
+        }
+      }, 1000)
     }
   })
 

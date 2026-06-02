@@ -12,8 +12,23 @@ export class BarkChannel extends BaseChannel {
         return this.fail('未配置 Bark Key')
       }
 
-      const title = `📊 直播回顾 · ${payload.hostName}`
-      const body = `💰GMV:${payload.gmv} 📊UV:${payload.uvValue} 📦订单:${payload.orders}`
+      const prefixMap: Record<string, string> = {
+        live_start: '🔴 开播',
+        live_end: '⏹ 下播',
+        live_review: '📊 回顾',
+        content_monitor: '📢 内容',
+      }
+      const prefix = prefixMap[payload.type || 'live_review'] || '📊 回顾'
+      const title = `${prefix} · ${payload.hostName}`
+
+      let body: string
+      if (payload.type === 'live_start') {
+        body = `📺 ${payload.overview || ''}\n🕐 开播：${payload.date}`
+      } else if (payload.type === 'live_end') {
+        body = `⏱ 时长：${payload.duration || '-'}　💰 ${payload.gmv || '-'}　📦 ${payload.orders || '-'}`
+      } else {
+        body = `💰GMV:${payload.gmv} 📊UV:${payload.uvValue} 📦订单:${payload.orders}`
+      }
       const params = new URLSearchParams({
         url: payload.detailUrl || 'https://www.baidu.com',
         group: 'OBA直播回顾',
