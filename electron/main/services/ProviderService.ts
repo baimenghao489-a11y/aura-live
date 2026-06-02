@@ -10,8 +10,8 @@ import { createLogger } from '#/logger'
  * 修改这里可切换数据源仓库。
  */
 const REPO_INFO = {
-  owner: 'today122',
-  name: 'aura-live',
+  owner: 'qiutongxue',
+  name: 'oba-live-tool',
   branch: 'main',
   file: 'providers.json',
 }
