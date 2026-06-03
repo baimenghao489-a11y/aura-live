@@ -455,6 +455,38 @@ function migrateDatabase(sqlite: Database.Database) {
   try { sqlite.exec(`ALTER TABLE monitor_targets ADD COLUMN notify_live_end INTEGER NOT NULL DEFAULT 0`) } catch {}
   try { sqlite.exec(`ALTER TABLE monitor_targets ADD COLUMN notify_review INTEGER NOT NULL DEFAULT 0`) } catch {}
 
+  // 兼容已有数据库：live_room_snapshots 新增罗盘经营数据列
+  const compassColumns = [
+    'total_pv INTEGER',
+    'feed_ratio REAL',
+    'feed_pv INTEGER',
+    'square_ratio REAL',
+    'square_pv INTEGER',
+    'search_ratio REAL',
+    'search_pv INTEGER',
+    'video_ratio REAL',
+    'video_pv INTEGER',
+    'other_ratio REAL',
+    'other_pv INTEGER',
+    'uv_value REAL',
+    'pay_amt REAL',
+    'pay_cnt INTEGER',
+    'gpm REAL',
+    'avg_order_price REAL',
+    'order_conversion_rate REAL',
+    'paid_pv INTEGER',
+    'paid_ratio REAL',
+    'paid_cost REAL',
+    'paid_direct_gmv REAL',
+    'paid_direct_roi REAL',
+    'paid_overall_roi REAL',
+  ]
+  for (const col of compassColumns) {
+    const colName = col.split(' ')[0]
+    try { sqlite.exec(`ALTER TABLE live_room_snapshots ADD COLUMN ${col}`) } catch {}
+  }
+  logger.info('live_room_snapshots 罗盘数据列迁移完成')
+
   logger.info('数据库迁移完成')
 }
 

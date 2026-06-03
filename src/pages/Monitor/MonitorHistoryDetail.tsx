@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, DownloadIcon, SparklesIcon } from 'lucide-react'
+import { ArrowLeftIcon, DownloadIcon, FileSpreadsheetIcon, SparklesIcon } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Title } from '@/components/common/Title'
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMonitorEvents, useMonitorStore } from '@/hooks/useMonitor'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 
 const platformLabels: Record<MonitorPlatform, string> = {
   douyin: '抖音', buyin: '巨量百应', kuaishou: '快手', wxchannel: '视频号', taobao: '淘宝',
@@ -42,8 +43,26 @@ export default function MonitorHistoryDetailPage() {
   const history = useMonitorStore(s => s.history)
   const { loadHistory } = useMonitorEvents()
   const [loading, setLoading] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   const record = history.find(r => r.id === historyId)
+
+  const handleExportExcel = async () => {
+    if (!record || exporting) return
+    setExporting(true)
+    try {
+      const result = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.exportExcel, { historyId: record.id })
+      if (result.success) {
+        // 导出成功
+      } else if (result.error !== '用户取消') {
+        alert(`导出失败: ${result.error}`)
+      }
+    } catch (err: any) {
+      alert(`导出失败: ${err.message}`)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   useEffect(() => {
     setLoading(true)
@@ -140,10 +159,16 @@ export default function MonitorHistoryDetailPage() {
             description={`${platformLabels[record.platform]} · ${formatDate(record.startTime)}`}
           />
         </div>
-        <Button variant="outline" size="sm" onClick={() => navigate(`/monitor/history/${record.id}/review`)}>
-          <SparklesIcon className="mr-2 h-4 w-4" />
-          AI 回顾
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExportExcel} disabled={exporting}>
+            <FileSpreadsheetIcon className="mr-2 h-4 w-4" />
+            {exporting ? '导出中...' : '导出报表'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => navigate(`/monitor/history/${record.id}/review`)}>
+            <SparklesIcon className="mr-2 h-4 w-4" />
+            AI 回顾
+          </Button>
+        </div>
       </div>
 
       <Card>

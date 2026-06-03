@@ -128,6 +128,7 @@ export interface IpcChannels {
     conversionStats?: LiveConversionStats
     paidTrafficStats?: LivePaidTrafficStats
   }) => boolean
+  [IPC_CHANNELS.tasks.monitor.exportExcel]: (params: { historyId: string }) => Promise<{ success: boolean; filePath?: string; error?: string }>
   [IPC_CHANNELS.tasks.monitor.compassRealtimeData]: (data: {
     targetId?: string
     trafficStats?: LiveTrafficStats

@@ -2,6 +2,7 @@ import { createLogger } from '#/logger'
 import { monitorManager } from '#/monitor/MonitorManager'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { typedIpcMainHandle } from '#/utils'
+import { exportMonitorHistoryExcel } from '#/services/ExcelExportService'
 
 const logger = createLogger('MonitorIPC')
 
@@ -49,5 +50,9 @@ export function registerMonitorIPC(): void {
 
   typedIpcMainHandle(IPC_CHANNELS.tasks.monitor.updateHistoryLiveStats, (_event, historyId, stats) => {
     return monitorManager.updateHistoryLiveStats(historyId, stats)
+  })
+
+  typedIpcMainHandle(IPC_CHANNELS.tasks.monitor.exportExcel, async (_event, params) => {
+    return await exportMonitorHistoryExcel(params.historyId)
   })
 }

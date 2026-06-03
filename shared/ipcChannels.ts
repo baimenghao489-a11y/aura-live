@@ -59,6 +59,7 @@ export const IPC_CHANNELS = {
       compassRealtimeData: 'tasks:monitor:compassRealtimeData',
       monitorEvent: 'tasks:monitor:monitorEvent',
       wsEvent: 'tasks:monitor:wsEvent',
+      exportExcel: 'tasks:monitor:exportExcel',
     },
     // 经营数据采集
     businessData: {

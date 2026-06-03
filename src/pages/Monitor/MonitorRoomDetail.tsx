@@ -40,6 +40,7 @@ export default function MonitorRoomDetailPage() {
   const [showRealtime, setShowRealtime] = useState(true)
   const [compassTraffic, setCompassTraffic] = useState<LiveTrafficStats | null>(null)
   const [compassConversion, setCompassConversion] = useState<LiveConversionStats | null>(null)
+  const [compassPaidTraffic, setCompassPaidTraffic] = useState<LivePaidTrafficStats | null>(null)
 
   const maxLikeCount = useRef(0)
   const maxFollowerCount = useRef(0)
@@ -104,6 +105,7 @@ export default function MonitorRoomDetailPage() {
       const data = args[0] as any
       if (data?.trafficStats) setCompassTraffic(data.trafficStats)
       if (data?.conversionStats) setCompassConversion(data.conversionStats)
+      if (data?.paidTrafficStats) setCompassPaidTraffic(data.paidTrafficStats)
     })
     return () => { remove() }
   }, [])
@@ -179,46 +181,15 @@ export default function MonitorRoomDetailPage() {
       </div>
 
       {(compassTraffic || compassConversion) && (
-        <Collapsible defaultOpen={isLive}>
-          <CollapsibleTrigger className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors w-full py-2 border-t pt-3 mt-1">
+        <div className="border-t pt-2 mt-1">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <TrendingUpIcon className="h-3.5 w-3.5 flex-shrink-0" />
-            <span>罗盘实时数据</span>
-            <ChevronDownIcon className="h-3 w-3 ml-auto" />
-          </CollapsibleTrigger>
-          <CollapsibleContent className="mt-2 space-y-3">
-            {compassConversion && (
-              <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-lg bg-blue-500/5 p-2.5 text-center">
-                  <div className="text-[10px] text-muted-foreground">UV 价值</div>
-                  <div className="text-base font-bold">{compassConversion.uvValue.toFixed(2)}</div>
-                </div>
-                <div className="rounded-lg bg-blue-500/5 p-2.5 text-center">
-                  <div className="text-[10px] text-muted-foreground">客单价</div>
-                  <div className="text-base font-bold">{compassConversion.avgOrderPrice > 0 ? `¥${compassConversion.avgOrderPrice.toFixed(2)}` : '-'}</div>
-                </div>
-              </div>
+            <span>罗盘数据已接入</span>
+            {compassConversion?.payAmt > 0 && (
+              <span className="text-blue-500 font-bold ml-1">¥{compassConversion.payAmt.toFixed(0)}</span>
             )}
-            {compassTraffic && (
-              <div className="space-y-1.5">
-                {[
-                  { label: '推荐', ratio: compassTraffic.feedRatio, color: 'bg-blue-500' },
-                  { label: '广场', ratio: compassTraffic.squareRatio, color: 'bg-purple-500' },
-                  { label: '搜索', ratio: compassTraffic.searchRatio, color: 'bg-orange-500' },
-                  { label: '短视频', ratio: compassTraffic.videoRatio, color: 'bg-green-500' },
-                  { label: '其他', ratio: compassTraffic.otherRatio, color: 'bg-gray-400' },
-                ].map(item => (
-                  <div key={item.label} className="flex items-center gap-2 text-xs">
-                    <span className="w-8 text-muted-foreground text-right">{item.label}</span>
-                    <div className="flex-1 h-2.5 bg-muted rounded-full overflow-hidden">
-                      <div className={`h-full ${item.color} rounded-full`} style={{ width: `${Math.max(item.ratio, 0.5)}%` }} />
-                    </div>
-                    <span className="w-8 text-right font-medium">{item.ratio}%</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CollapsibleContent>
-        </Collapsible>
+          </div>
+        </div>
       )}
 
       {streamUrls.length > 0 && (
@@ -280,15 +251,180 @@ export default function MonitorRoomDetailPage() {
           <div className="flex-1 min-w-0">
             <Card className="h-full border-green-500/30">
               <CardContent className="pt-5 flex flex-col h-full">
-                <div className="flex-1">
-                  <RealtimePanel
-                    open={showRealtime}
-                    onOpenChange={setShowRealtime}
-                    messages={wsMessages}
-                    onlineCount={wsOnlineCount}
-                    fixedHeight
-                  />
+                <div className="flex gap-1 mb-4 border-b pb-2">
+                  <button
+                    className={`px-3 py-1.5 text-sm font-medium rounded-t transition-colors ${showRealtime ? 'text-foreground border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                    onClick={() => setShowRealtime(true)}
+                  >
+                    实时互动
+                  </button>
+                  <button
+                    className={`px-3 py-1.5 text-sm font-medium rounded-t transition-colors ${!showRealtime ? 'text-foreground border-b-2 border-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                    onClick={() => setShowRealtime(false)}
+                  >
+                    <TrendingUpIcon className="h-3.5 w-3.5 inline mr-1" />
+                    罗盘数据
+                  </button>
                 </div>
+                {showRealtime ? (
+                  <div className="flex-1">
+                    <RealtimePanel
+                      open={true}
+                      onOpenChange={() => {}}
+                      messages={wsMessages}
+                      onlineCount={wsOnlineCount}
+                      fixedHeight
+                    />
+                  </div>
+                ) : (
+                  <div className="flex-1 overflow-auto space-y-4">
+                    {compassConversion ? (
+                      <>
+                        {/* 交易指标 */}
+                        <div>
+                          <h4 className="text-xs font-medium text-muted-foreground mb-2">交易指标</h4>
+                          <div className="grid grid-cols-4 gap-3">
+                            <div className="rounded-lg bg-blue-500/5 border border-blue-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">成交金额</div>
+                              <div className="text-lg font-bold text-blue-600">{compassConversion.payAmt > 0 ? `¥${compassConversion.payAmt.toFixed(0)}` : '-'}</div>
+                            </div>
+                            <div className="rounded-lg bg-blue-500/5 border border-blue-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">UV 价值</div>
+                              <div className="text-lg font-bold">{compassConversion.uvValue.toFixed(2)}</div>
+                            </div>
+                            <div className="rounded-lg bg-blue-500/5 border border-blue-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">客单价</div>
+                              <div className="text-lg font-bold">{compassConversion.avgOrderPrice > 0 ? `¥${compassConversion.avgOrderPrice.toFixed(2)}` : '-'}</div>
+                            </div>
+                            <div className="rounded-lg bg-blue-500/5 border border-blue-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">GPM</div>
+                              <div className="text-lg font-bold">{compassConversion.gpm > 0 ? compassConversion.gpm.toFixed(2) : '-'}</div>
+                            </div>
+                          </div>
+                        </div>
+                        {/* 用户指标 */}
+                        <div>
+                          <h4 className="text-xs font-medium text-muted-foreground mb-2">用户指标</h4>
+                          <div className="grid grid-cols-4 gap-3">
+                            <div className="rounded-lg bg-green-500/5 border border-green-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">成交人数</div>
+                              <div className="text-lg font-bold">{compassConversion.payUcnt > 0 ? compassConversion.payUcnt : '-'}</div>
+                            </div>
+                            <div className="rounded-lg bg-green-500/5 border border-green-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">成交单数</div>
+                              <div className="text-lg font-bold">{compassConversion.payCnt > 0 ? compassConversion.payCnt : '-'}</div>
+                            </div>
+                            <div className="rounded-lg bg-green-500/5 border border-green-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">在线人数</div>
+                              <div className="text-lg font-bold">{compassConversion.onlineUserCnt > 0 ? compassConversion.onlineUserCnt : '-'}</div>
+                            </div>
+                            <div className="rounded-lg bg-green-500/5 border border-green-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">新增粉丝</div>
+                              <div className="text-lg font-bold">{compassConversion.incrFansCnt > 0 ? compassConversion.incrFansCnt : '-'}</div>
+                            </div>
+                          </div>
+                        </div>
+                        {/* 流量效率 */}
+                        <div>
+                          <h4 className="text-xs font-medium text-muted-foreground mb-2">流量效率</h4>
+                          <div className="grid grid-cols-4 gap-3">
+                            <div className="rounded-lg bg-purple-500/5 border border-purple-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">曝光-观看率</div>
+                              <div className="text-lg font-bold">{compassConversion.viewingRate > 0 ? `${compassConversion.viewingRate.toFixed(1)}%` : '-'}</div>
+                            </div>
+                            <div className="rounded-lg bg-purple-500/5 border border-purple-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">转化率</div>
+                              <div className="text-lg font-bold">{compassConversion.orderConversionRate > 0 ? `${compassConversion.orderConversionRate.toFixed(1)}%` : '-'}</div>
+                            </div>
+                            <div className="rounded-lg bg-purple-500/5 border border-purple-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">互动率</div>
+                              <div className="text-lg font-bold">{compassConversion.interactionRate > 0 ? `${compassConversion.interactionRate.toFixed(1)}%` : '-'}</div>
+                            </div>
+                            <div className="rounded-lg bg-purple-500/5 border border-purple-500/10 p-3 text-center">
+                              <div className="text-xs text-muted-foreground mb-1">人均时长</div>
+                              <div className="text-lg font-bold">{compassConversion.perCapitaViewingTime > 0 ? `${Math.floor(compassConversion.perCapitaViewingTime / 60)}分${Math.round(compassConversion.perCapitaViewingTime % 60)}秒` : '-'}</div>
+                            </div>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-center justify-center h-40 text-sm text-muted-foreground">
+                        等待罗盘数据接入...
+                      </div>
+                    )}
+                    {/* 流量来源 */}
+                    {compassTraffic && (
+                      <div>
+                        <h4 className="text-xs font-medium text-muted-foreground mb-2">流量来源</h4>
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2">
+                            {[
+                              { label: '直播推荐', ratio: compassTraffic.feedRatio, pv: compassTraffic.feedPV, color: 'bg-blue-500' },
+                              { label: '搜索', ratio: compassTraffic.searchRatio, pv: compassTraffic.searchPV, color: 'bg-orange-500' },
+                              { label: '短视频', ratio: compassTraffic.videoRatio, pv: compassTraffic.videoPV, color: 'bg-green-500' },
+                            ].map(item => (
+                              <div key={item.label} className="flex items-center gap-3">
+                                <span className="w-16 text-xs text-muted-foreground text-right">{item.label}</span>
+                                <div className="flex-1 h-4 bg-muted rounded-full overflow-hidden">
+                                  <div className={`h-full ${item.color} rounded-full transition-all duration-500`} style={{ width: `${Math.max(item.ratio, 0.5)}%` }} />
+                                </div>
+                                <span className="w-14 text-xs text-right font-medium">{item.ratio}%</span>
+                                <span className="w-16 text-xs text-muted-foreground text-right">{formatNumber(item.pv)}人</span>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="space-y-2">
+                            {[
+                              { label: '广场', ratio: compassTraffic.squareRatio, pv: compassTraffic.squarePV, color: 'bg-purple-500' },
+                              { label: '其他', ratio: compassTraffic.otherRatio, pv: compassTraffic.otherPV, color: 'bg-gray-400' },
+                            ].map(item => (
+                              <div key={item.label} className="flex items-center gap-3">
+                                <span className="w-16 text-xs text-muted-foreground text-right">{item.label}</span>
+                                <div className="flex-1 h-4 bg-muted rounded-full overflow-hidden">
+                                  <div className={`h-full ${item.color} rounded-full transition-all duration-500`} style={{ width: `${Math.max(item.ratio, 0.5)}%` }} />
+                                </div>
+                                <span className="w-14 text-xs text-right font-medium">{item.ratio}%</span>
+                                <span className="w-16 text-xs text-muted-foreground text-right">{formatNumber(item.pv)}人</span>
+                              </div>
+                            ))}
+                            {compassTraffic.totalPV > 0 && (
+                              <div className="flex items-center gap-3 pt-1 border-t">
+                                <span className="w-16 text-xs text-muted-foreground text-right">累计观看</span>
+                                <div className="flex-1" />
+                                <span className="text-sm font-bold text-right">{formatNumber(compassTraffic.totalPV)}</span>
+                                <span className="w-16" />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    {/* 投放数据 */}
+                    {compassPaidTraffic && (compassPaidTraffic.cost > 0 || compassPaidTraffic.paidRatio > 0) && (
+                      <div>
+                        <h4 className="text-xs font-medium text-muted-foreground mb-2">投放数据</h4>
+                        <div className="grid grid-cols-4 gap-3">
+                          <div className="rounded-lg bg-amber-500/5 border border-amber-500/10 p-3 text-center">
+                            <div className="text-xs text-muted-foreground mb-1">投放消耗</div>
+                            <div className="text-lg font-bold text-amber-600">¥{compassPaidTraffic.cost.toFixed(0)}</div>
+                          </div>
+                          <div className="rounded-lg bg-amber-500/5 border border-amber-500/10 p-3 text-center">
+                            <div className="text-xs text-muted-foreground mb-1">付费占比</div>
+                            <div className="text-lg font-bold">{compassPaidTraffic.paidRatio}%</div>
+                          </div>
+                          <div className="rounded-lg bg-amber-500/5 border border-amber-500/10 p-3 text-center">
+                            <div className="text-xs text-muted-foreground mb-1">投放ROI</div>
+                            <div className="text-lg font-bold">{compassPaidTraffic.directROI > 0 ? compassPaidTraffic.directROI.toFixed(2) : '-'}</div>
+                          </div>
+                          <div className="rounded-lg bg-amber-500/5 border border-amber-500/10 p-3 text-center">
+                            <div className="text-xs text-muted-foreground mb-1">整体ROI</div>
+                            <div className="text-lg font-bold">{compassPaidTraffic.overallROI > 0 ? compassPaidTraffic.overallROI.toFixed(2) : '-'}</div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

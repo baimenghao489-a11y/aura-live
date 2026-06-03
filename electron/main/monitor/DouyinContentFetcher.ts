@@ -54,21 +54,18 @@ export async function fetchDouyinUserPosts(secUserId: string, authorName: string
       return []
     }
 
-    const data = await resp.json() as {
-      status_code?: number
-      status_msg?: string
-      aweme_list?: Array<{
-        aweme_id: string
-        desc?: string
-        create_time?: number
-        video?: {
-          cover?: { url_list?: string[] }
-          play_addr?: { url_list?: string[] }
-          width?: number
-          height?: number
-        }
-        images?: Array<{ url_list?: string[] }>
-      }>
+    const text = await resp.text()
+    if (!text) {
+      logger.warn(`抖音内容获取异常: ${authorName} 返回空响应（Cookie可能已过期或被风控）`)
+      return []
+    }
+
+    let data: any
+    try {
+      data = JSON.parse(text)
+    } catch {
+      logger.warn(`抖音内容获取异常: ${authorName} 返回非JSON响应（前200字符: ${text.substring(0, 200)}）`)
+      return []
     }
 
     if (data.status_code !== 0) {
@@ -205,11 +202,14 @@ async function getDownloadUrlFromAwemeId(awemeId: string): Promise<string | null
 
     if (!resp.ok) return null
 
-    const data = await resp.json() as {
-      status_code?: number
-      aweme_detail?: {
-        video?: { play_addr?: { url_list?: string[] } }
-      }
+    const text = await resp.text()
+    if (!text) return null
+
+    let data: any
+    try {
+      data = JSON.parse(text)
+    } catch {
+      return null
     }
 
     if (data.status_code !== 0 || !data.aweme_detail) return null

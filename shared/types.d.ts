@@ -299,6 +299,20 @@ declare interface LiveConversionStats {
   fanBuyerCount: number
   avgOrderPrice: number
   orderConversionRate: number
+  // 扩展指标（来自 core_data / blend_trend）
+  payAmt: number
+  payCnt: number
+  payUcnt: number
+  gpm: number
+  viewUv: number
+  onlineUserCnt: number
+  viewingRate: number
+  interactionRate: number
+  perCapitaViewingTime: number
+  attentionRate: number
+  incrFansCnt: number
+  commentCnt: number
+  newPayAmt: number
 }
 
 declare interface LivePaidTrafficStats {

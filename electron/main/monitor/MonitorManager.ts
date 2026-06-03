@@ -34,12 +34,14 @@ export class MonitorManager {
     tradeStats?: LiveTradeStats
     trafficStats?: LiveTrafficStats
     conversionStats?: LiveConversionStats
+    paidTrafficStats?: LivePaidTrafficStats
   }>()
 
   static saveCompassSnapshot(key: string, data: {
     tradeStats?: LiveTradeStats
     trafficStats?: LiveTrafficStats
     conversionStats?: LiveConversionStats
+    paidTrafficStats?: LivePaidTrafficStats
   }): void {
     const existing = this.compassSnapshotStore.get(key) || {}
     this.compassSnapshotStore.set(key, { ...existing, ...data })
@@ -49,6 +51,7 @@ export class MonitorManager {
     tradeStats?: LiveTradeStats
     trafficStats?: LiveTrafficStats
     conversionStats?: LiveConversionStats
+    paidTrafficStats?: LivePaidTrafficStats
   } | null {
     const data = this.compassSnapshotStore.get(key)
     if (data) this.compassSnapshotStore.delete(key)
@@ -171,6 +174,7 @@ export class MonitorManager {
         if (compassData.tradeStats) record.tradeStats = compassData.tradeStats
         if (compassData.trafficStats) record.trafficStats = compassData.trafficStats
         if (compassData.conversionStats) record.conversionStats = compassData.conversionStats
+        if (compassData.paidTrafficStats) record.paidTrafficStats = compassData.paidTrafficStats
       }
 
       this.history.unshift(record)
