@@ -63,6 +63,20 @@ export class LiveMonitor {
     return this.running
   }
 
+  /** Dynamically update the check interval while running */
+  updateInterval(newIntervalSeconds: number): void {
+    // Update the target so it persists if monitor restarts
+    this.target.interval = newIntervalSeconds
+    if (!this.running) return
+    // Reset the timer with new interval
+    if (this.intervalId) {
+      clearInterval(this.intervalId)
+    }
+    const intervalMs = newIntervalSeconds * 1000
+    this.intervalId = setInterval(() => this.checkOnce(), intervalMs)
+    logger.info(`更新监控间隔: ${this.target.hostName}, 新间隔: ${newIntervalSeconds}s`)
+  }
+
   private async checkOnce(): Promise<void> {
     try {
       let status: LiveStatusInfo | null = null

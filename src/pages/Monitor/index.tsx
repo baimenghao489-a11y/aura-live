@@ -1,6 +1,7 @@
-import { HistoryIcon, ListVideoIcon, PlusIcon, PlayIcon, SquareIcon, Trash2Icon, Loader2Icon, PencilIcon, BarChart3Icon, ExternalLinkIcon, MonitorIcon, ChevronLeftIcon, ChevronRightIcon, TrendingUpIcon, BellIcon } from 'lucide-react'
+import { HistoryIcon, ListVideoIcon, PlusIcon, PlayIcon, SquareIcon, Trash2Icon, Loader2Icon, PencilIcon, BarChart3Icon, ExternalLinkIcon, MonitorIcon, ChevronLeftIcon, ChevronRightIcon, TrendingUpIcon, BellIcon, FlameIcon, RefreshCwIcon } from 'lucide-react'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { Title } from '@/components/common/Title'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -37,11 +38,14 @@ export default function MonitorPage() {
   const navigate = useNavigate()
   const { loadHistory } = useMonitorEvents()
   useMonitorSync()
-  const { handleStartMonitor, handleStopMonitor, handleRemoveTarget, handleUpdateTarget } = useMonitorActions()
+  const { handleAddTarget, handleStartMonitor, handleStopMonitor, handleRemoveTarget, handleUpdateTarget } = useMonitorActions()
   const { toast } = useToast()
   const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({})
   const [page, setPage] = useState(1)
   const [pushDialogTarget, setPushDialogTarget] = useState<LiveMonitorTarget | null>(null)
+  const [activeTab, setActiveTab] = useState<'monitors' | 'hot'>('monitors')
+  const [hotRooms, setHotRooms] = useState<any[]>([])
+  const [hotLoading, setHotLoading] = useState(false)
   const PAGE_SIZE = 15
 
   const paginatedTargets = useMemo(() => {
@@ -55,6 +59,21 @@ export default function MonitorPage() {
     loadHistory()
   }, [])
 
+  // 定期刷新直播状态（实时同步，5 秒一次）
+  useEffect(() => {
+    if (!synced) return
+    const interval = setInterval(async () => {
+      const ids = useMonitorStore.getState().monitoringIds
+      for (const targetId of ids) {
+        try {
+          const status = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getStatus, targetId)
+          useMonitorStore.getState().setStatus(targetId, status || (statuses[targetId] || null))
+        } catch {}
+      }
+    }, 5000)
+    return () => clearInterval(interval)
+  }, [synced])
+
   const monitoringCount = monitoringIds.length
 
   const onToggleMonitor = async (targetId: string) => {
@@ -67,6 +86,33 @@ export default function MonitorPage() {
       if (result && !result.ok && result.error) {
         toast.error(result.error)
       }
+    }
+  }
+
+  const loadHotRooms = async () => {
+    setHotLoading(true)
+    try {
+      const rooms = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.discoverHot, 'douyin')
+      setHotRooms(rooms || [])
+    } catch {}
+    setHotLoading(false)
+  }
+
+  const handleAddHotRoom = async (room: any) => {
+    try {
+      if (room.source === 'history' && !room.url) {
+        toast.error(`"${room.hostName}" 是历史热门主播，请手动添加直播间 URL`)
+        return
+      }
+      await handleAddTarget({
+        platform: room.platform || 'douyin',
+        url: room.url || `https://live.douyin.com/${room.roomId}`,
+        hostName: room.hostName,
+        alias: room.hostName,
+      } as LiveMonitorTarget)
+      toast.success(`已添加监控: ${room.hostName}`)
+    } catch (e: any) {
+      toast.error(e.message || '添加失败')
     }
   }
 
@@ -100,6 +146,31 @@ export default function MonitorPage() {
         </div>
       </div>
 
+      {/* Tab 切换 */}
+      <div className="flex gap-2">
+        <Button
+          variant={activeTab === 'monitors' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => setActiveTab('monitors')}
+        >
+          <MonitorIcon className="mr-1.5 h-4 w-4" />
+          我的监控
+        </Button>
+        <Button
+          variant={activeTab === 'hot' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => {
+            setActiveTab('hot')
+            if (hotRooms.length === 0) loadHotRooms()
+          }}
+        >
+          <FlameIcon className="mr-1.5 h-4 w-4" />
+          热门发现
+        </Button>
+      </div>
+
+      {activeTab === 'monitors' ? (
+      <>
       <div className="grid grid-cols-2 gap-4">
         <Card>
           <CardHeader className="pb-2">
@@ -161,7 +232,7 @@ export default function MonitorPage() {
             <tbody>
               {paginatedTargets.map(target => {
                 const status = statuses[target.id]
-                const isLiving = status?.type === 'live_start' && status.data?.isLiving
+                const isLiving = status?.type === 'live_start' || status?.type === 'data_snapshot' || !!status?.data?.isLiving
                 const isMonitoring = monitoringIds.includes(target.id)
                 const isLoading = loadingMap[target.id]
                 const isError = status?.type === 'error'
@@ -410,6 +481,90 @@ export default function MonitorPage() {
           )}
         </DialogContent>
       </Dialog>
+      </>
+      ) : (
+      /* 热门发现 Tab */
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">发现当前热门直播间，一键添加监控</span>
+          <Button variant="outline" size="sm" onClick={loadHotRooms} disabled={hotLoading}>
+            <RefreshCwIcon className={`mr-1.5 h-4 w-4 ${hotLoading ? 'animate-spin' : ''}`} />
+            刷新
+          </Button>
+        </div>
+        {hotLoading ? (
+          <Card>
+            <CardContent className="flex items-center justify-center py-12">
+              <Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" />
+            </CardContent>
+          </Card>
+        ) : hotRooms.length === 0 ? (
+          <Card className="border-dashed">
+            <CardContent className="py-12 text-center">
+              <FlameIcon className="mx-auto h-10 w-10 text-muted-foreground/50 mb-4" />
+              <p className="text-muted-foreground">暂无热门直播间数据，点击刷新重试</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {hotRooms.map((room, i) => (
+              <Card key={i} className="hover:shadow-md transition-shadow">
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm truncate">{room.hostName}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{room.category}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {room.source === 'api' && room.isLiving && (
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 text-green-500 border-green-500/50">
+                          LIVE
+                        </Badge>
+                      )}
+                      {room.source === 'history' && (
+                        <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 text-blue-500 border-blue-500/50">
+                          历史
+                        </Badge>
+                      )}
+                      <Badge className="text-[10px] bg-orange-500/10 text-orange-600 border-orange-500/30">
+                        <FlameIcon className="h-3 w-3 mr-0.5" />
+                        {room.heatScore > 0 ? room.heatScore : '-'}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">
+                      {room.source === 'history' ? '基于监控历史数据' : room.viewerCount > 0 ? `${formatNumber(room.viewerCount)} 观看` : ''}
+                    </span>
+                    {room.source !== 'history' ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => handleAddHotRoom(room)}
+                      >
+                        <PlusIcon className="h-3 w-3 mr-1" />
+                        添加监控
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => navigate('/monitor/add')}
+                      >
+                        <PlusIcon className="h-3 w-3 mr-1" />
+                        手动添加
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+      )}
     </div>
   )
 }

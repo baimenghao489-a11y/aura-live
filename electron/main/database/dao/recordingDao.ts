@@ -20,6 +20,10 @@ export interface RecordingRow {
 export interface RecordingFileRow {
   id: string
   recordingId: string
+  hostName: string
+  platform: string
+  startTime: number
+  endTime: number
   filePath: string
   fileSize: number
   fileFormat: string
@@ -51,6 +55,10 @@ export interface RecordingData {
 export interface RecordingFileData {
   id: string
   recordingId: string
+  hostName: string
+  platform: string
+  startTime: number
+  endTime: number
   filePath: string
   fileSize: number
   fileFormat: string
@@ -85,6 +93,10 @@ function rowToRecordingFileData(row: RecordingFileRow): RecordingFileData {
   return {
     id: row.id,
     recordingId: row.recordingId,
+    hostName: row.hostName,
+    platform: row.platform,
+    startTime: row.startTime,
+    endTime: row.endTime,
     filePath: row.filePath,
     fileSize: row.fileSize,
     fileFormat: row.fileFormat,
@@ -185,6 +197,10 @@ export function insertFile(data: Omit<RecordingFileData, 'createdAt'>): Recordin
   db.insert(recordingFiles).values({
     id: data.id,
     recordingId: data.recordingId,
+    hostName: data.hostName,
+    platform: data.platform,
+    startTime: data.startTime,
+    endTime: data.endTime,
     filePath: data.filePath,
     fileSize: data.fileSize,
     fileFormat: data.fileFormat,

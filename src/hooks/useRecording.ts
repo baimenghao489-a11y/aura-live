@@ -118,6 +118,14 @@ export function useRecordingActions() {
     removeFile(fileId)
   }
 
+  const syncFiles = async () => {
+    const result = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.recording.syncFiles)
+    // After syncing, reload to pick up new files
+    const files = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.recording.getFiles)
+    setFiles(files)
+    return result as { synced: boolean; imported: number }
+  }
+
   return {
     startRecording,
     stopRecording,
@@ -127,5 +135,6 @@ export function useRecordingActions() {
     updateConfig,
     openFolder,
     deleteFile,
+    syncFiles,
   }
 }

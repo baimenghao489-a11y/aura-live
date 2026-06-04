@@ -127,46 +127,77 @@ export async function downloadDouyinVideo(
     return filePath
   }
 
-  let downloadUrl = await getDownloadUrlFromAwemeId(awemeId)
-  if (!downloadUrl) {
-    logger.error(`抖音视频下载失败: 无法获取下载地址 ${authorName}/${awemeId}`)
-    return null
+  // Retry up to 3 times with backoff
+  const MAX_RETRIES = 3
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      let downloadUrl = await getDownloadUrlFromAwemeId(awemeId)
+      if (!downloadUrl) {
+        logger.error(`抖音视频下载失败: 无法获取下载地址 ${authorName}/${awemeId} (尝试 ${attempt}/${MAX_RETRIES})`)
+        if (attempt < MAX_RETRIES) {
+          await sleep(2000 * attempt) // exponential backoff: 2s, 4s
+          continue
+        }
+        return null
+      }
+
+      const resp = await fetch(downloadUrl, {
+        headers: {
+          'User-Agent': USER_AGENT,
+          'Referer': 'https://www.douyin.com/',
+          'Origin': 'https://www.douyin.com',
+          'Accept': 'video/webm,video/ogg,video/mp4,video/*;q=0.9,application/ogg;q=0.7,audio/*;q=0.6,*/*;q=0.5',
+          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          'Range': 'bytes=0-',
+        },
+        signal: AbortSignal.timeout(300000),
+      })
+
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}: ${resp.statusText}`)
+      }
+
+      const total = parseInt(resp.headers.get('content-length') || '0', 10)
+      const reader = resp.body!.getReader()
+      const chunks: Uint8Array[] = []
+      let received = 0
+      let lastReportedPct = -1
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        chunks.push(value)
+        received += value.length
+        // Throttle progress to every 5% change to avoid flicker
+        if (total > 0) {
+          const currentPct = Math.round((received / total) * 100)
+          if (currentPct !== lastReportedPct) {
+            lastReportedPct = currentPct
+            options?.onProgress?.(received, total)
+          }
+        }
+      }
+
+      // Force final 100% report
+      if (total > 0 && lastReportedPct < 100) {
+        options?.onProgress?.(total, total)
+      }
+
+      const buffer = Buffer.concat(chunks)
+      fs.writeFileSync(filePath, buffer)
+      logger.info(`抖音视频下载成功: ${authorName}/${fileName} (${(buffer.length / 1024 / 1024).toFixed(1)}MB)`)
+      return filePath
+    } catch (error) {
+      logger.error(`抖音视频下载失败: ${authorName}/${awemeId} (尝试 ${attempt}/${MAX_RETRIES})`, error)
+      if (attempt < MAX_RETRIES) {
+        const waitMs = 2000 * attempt
+        logger.info(`等待 ${waitMs}ms 后重试...`)
+        await sleep(waitMs)
+      }
+    }
   }
 
-  try {
-    const resp = await fetch(downloadUrl, {
-      headers: {
-        'User-Agent': USER_AGENT,
-        'Referer': 'https://www.douyin.com/',
-      },
-      signal: AbortSignal.timeout(300000),
-    })
-
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status}: ${resp.statusText}`)
-    }
-
-    const total = parseInt(resp.headers.get('content-length') || '0', 10)
-    const reader = resp.body!.getReader()
-    const chunks: Uint8Array[] = []
-    let received = 0
-
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      chunks.push(value)
-      received += value.length
-      options?.onProgress?.(received, total)
-    }
-
-    const buffer = Buffer.concat(chunks)
-    fs.writeFileSync(filePath, buffer)
-    logger.info(`抖音视频下载成功: ${authorName}/${fileName} (${(buffer.length / 1024 / 1024).toFixed(1)}MB)`)
-    return filePath
-  } catch (error) {
-    logger.error(`抖音视频下载失败: ${authorName}/${awemeId}`, error)
-    return null
-  }
+  return null
 }
 
 async function getDownloadUrlFromAwemeId(awemeId: string): Promise<string | null> {
@@ -229,4 +260,8 @@ function generateMsToken(length: number): string {
     result += chars.charAt(Math.floor(Math.random() * chars.length))
   }
   return result
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
 }

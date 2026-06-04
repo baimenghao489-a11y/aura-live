@@ -102,17 +102,9 @@ export class MonitorManager {
         }
       }
 
-      // 延迟发送初始状态给前端，让第一次 checkOnce 有足够时间完成
-      if (runningTargets.length > 0) {
-        setTimeout(() => {
-          for (const target of runningTargets) {
-            const status = this.getStatus(target.id)
-            if (status) {
-              windowManager.send(IPC_CHANNELS.tasks.monitor.monitorEvent, status)
-            }
-          }
-        }, 5000)
-      }
+      logger.info(`自动启动监控: ${runningTargets.length} 个，状态由实时事件推送`)
+      // Status is pushed in real-time via handleEvent → useMonitorEvents on frontend.
+      // Frontend also polls getStatus every 5s as a safety net.
     } catch (err) {
       logger.error('自动恢复监控失败', err)
     }
@@ -127,7 +119,7 @@ export class MonitorManager {
     if (event.type === 'live_start' && event.data?.streamUrls?.length) {
       const target = this.targets.get(event.targetId)
       const recordingConfig = recordingManager.getConfig()
-      if (recordingConfig.autoRecord && target?.enableRecording) {
+      if (recordingConfig.autoRecord || target?.enableRecording) {
         const bestUrl = event.data.streamUrls[0].url
         logger.info(`自动录制: ${event.data.hostName} (${event.targetId})`)
         recordingManager.startRecording(event.targetId, bestUrl, event.data.hostName, event.data.platform)
@@ -154,6 +146,7 @@ export class MonitorManager {
     if (event.type === 'live_end') {
       recordingManager.stopRecording(event.targetId)
       const lastSnapshot = this.dataSnapshots.get(event.targetId)
+      this.dataSnapshots.delete(event.targetId)
       const target = this.targets.get(event.targetId)
       const hostName = event.data?.hostName || lastSnapshot?.hostName || target?.alias || target?.hostName || ''
       const platform = event.data?.platform || lastSnapshot?.platform || target?.platform || 'douyin'
@@ -389,6 +382,16 @@ export class MonitorManager {
   isMonitoring(targetId: string): boolean {
     const monitor = this.monitors.get(targetId)
     return !!monitor?.isRunning()
+  }
+
+  /** Update check interval on all running monitors */
+  updateAllIntervals(intervalSeconds: number): void {
+    for (const [targetId, monitor] of this.monitors) {
+      if (monitor.isRunning()) {
+        monitor.updateInterval(intervalSeconds)
+      }
+    }
+    logger.info(`已更新所有运行中监控的检测间隔: ${intervalSeconds}s`)
   }
 
   getStatus(targetId: string): LiveMonitorEvent | null {

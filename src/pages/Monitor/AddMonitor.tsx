@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, CheckCircle2Icon, AlertCircleIcon, XCircleIcon, InfoIcon } from 'lucide-react'
+import { ArrowLeftIcon, CheckCircle2Icon, AlertCircleIcon, XCircleIcon, InfoIcon, Loader2Icon } from 'lucide-react'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Title } from '@/components/common/Title'
@@ -34,13 +34,21 @@ export default function AddMonitorPage() {
   const [url, setUrl] = useState('')
   const [alias, setAlias] = useState('')
   const [enableRecording, setEnableRecording] = useState(false)
+  const [interval, setInterval] = useState(30)
+  const [loadingConfig, setLoadingConfig] = useState(true)
 
   useEffect(() => {
-    window.ipcRenderer.invoke(IPC_CHANNELS.tasks.recording.getConfig).then((config: RecordingConfig) => {
-      if (config?.autoRecord) {
+    Promise.all([
+      window.ipcRenderer.invoke(IPC_CHANNELS.tasks.recording.getConfig),
+      window.ipcRenderer.invoke(IPC_CHANNELS.app.loadMonitorConfig),
+    ]).then(([recConfig, monitorConfig]: [RecordingConfig, MonitorConfig | null]) => {
+      if (recConfig?.autoRecord) {
         setEnableRecording(true)
       }
-    }).catch(() => {})
+      if (monitorConfig?.liveCheckInterval) {
+        setInterval(monitorConfig.liveCheckInterval)
+      }
+    }).catch(() => {}).finally(() => setLoadingConfig(false))
   }, [])
 
   const currentPlatform = platformOptions.find(p => p.value === platform)
@@ -57,6 +65,7 @@ export default function AddMonitorPage() {
       url: url.trim(),
       hostName: alias.trim() || url.trim(),
       alias: alias.trim() || undefined,
+      interval,
       enableRecording,
       createdAt: Date.now(),
     }
@@ -130,6 +139,24 @@ export default function AddMonitorPage() {
               <p className="text-xs text-muted-foreground">检测到开播后自动开始录制</p>
             </div>
             <Switch checked={enableRecording} onCheckedChange={setEnableRecording} />
+          </div>
+
+          <div className="space-y-2">
+            <Label>检测间隔（秒）</Label>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min={5}
+                max={600}
+                value={interval}
+                onChange={e => setInterval(Math.max(5, Math.min(600, parseInt(e.target.value) || 30)))}
+                className="w-24"
+              />
+              <span className="text-xs text-muted-foreground">
+                {interval < 60 ? `每 ${interval} 秒检测一次` : `每 ${Math.round(interval / 60)} 分钟检测一次`}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">建议 15~60 秒。越短检测越及时但请求越多</p>
           </div>
 
           {url && alias && (

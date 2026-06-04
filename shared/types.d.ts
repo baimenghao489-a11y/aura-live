@@ -463,6 +463,24 @@ declare interface RecordingConfig {
   quality: 'best' | 'medium' | 'low'
 }
 
+declare interface WhisperSegment {
+  startMs: number
+  endMs: number
+  text: string
+}
+
+declare interface WhisperResult {
+  fullText: string
+  segments: WhisperSegment[]
+  durationMs: number
+}
+
+declare interface TranscriptionProgress {
+  status: 'transcribing' | 'done' | 'failed'
+  progress: number
+  message: string
+}
+
 declare interface VideoTaskData {
   id: string
   recordingId: string
@@ -478,4 +496,11 @@ declare interface VideoTaskData {
   completedAt: number | null
   createdAt: number
   updatedAt: number
+}
+
+declare interface MonitorConfig {
+  /** 直播监控检测间隔（秒） */
+  liveCheckInterval: number
+  /** 内容监测检测间隔（秒） */
+  contentCheckInterval: number
 }

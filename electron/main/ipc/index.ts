@@ -21,6 +21,7 @@ import { registerContentMonitorIPC } from './contentMonitor'
 import { registerSnapshotIPC } from './snapshot'
 import { registerFFmpegIPC } from './ffmpeg'
 import { setupBusinessDataIpcHandlers } from './businessData'
+import { registerClipIPC } from './clip'
 
 setupLiveControlIpcHandlers()
 setupAIChatIpcHandlers()
@@ -45,3 +46,4 @@ registerChatHistoryIPC()
 registerSnapshotIPC()
 registerFFmpegIPC()
 setupBusinessDataIpcHandlers()
+registerClipIPC()

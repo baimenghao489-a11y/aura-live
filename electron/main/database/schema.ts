@@ -7,6 +7,8 @@ export const accounts = sqliteTable('accounts', {
   avatarUrl: text('avatar_url'),
   cookieEncrypted: text('cookie_encrypted'),
   status: text('status').notNull().default('active'),
+  tags: text('tags'),
+  contentStyle: text('content_style'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 }, (table) => [
@@ -169,6 +171,10 @@ export const recordings = sqliteTable('recordings', {
 export const recordingFiles = sqliteTable('recording_files', {
   id: text('id').primaryKey(),
   recordingId: text('recording_id').notNull(),
+  hostName: text('host_name').notNull().default(''),
+  platform: text('platform').notNull().default('douyin'),
+  startTime: integer('start_time').notNull().default(0),
+  endTime: integer('end_time').notNull().default(0),
   filePath: text('file_path').notNull(),
   fileSize: integer('file_size').notNull(),
   fileFormat: text('file_format').notNull().default('mp4'),
@@ -179,6 +185,7 @@ export const recordingFiles = sqliteTable('recording_files', {
   ossUrl: text('oss_url'),
   ossStatus: text('oss_status').notNull().default('local'),
   ossUploadedAt: integer('oss_uploaded_at'),
+  transcription: text('transcription'),
   createdAt: integer('created_at').notNull(),
 })
 
@@ -346,4 +353,27 @@ export const videoTasks = sqliteTable('video_tasks', {
   index('idx_vt_recording').on(table.recordingId),
   index('idx_vt_history').on(table.historyId),
   index('idx_vt_status').on(table.status),
+])
+
+export const videoClips = sqliteTable('video_clips', {
+  id: text('id').primaryKey(),
+  recordingFileId: text('recording_file_id').notNull(),
+  historyId: text('history_id'),
+  startMs: integer('start_ms').notNull(),
+  endMs: integer('end_ms').notNull(),
+  durationMs: integer('duration_ms').notNull(),
+  videoPath: text('video_path').notNull(),
+  coverPath: text('cover_path'),
+  heatScore: integer('heat_score').notNull().default(0),
+  highlightType: text('highlight_type'),
+  aiTitle: text('ai_title'),
+  aiDescription: text('ai_description'),
+  aiTags: text('ai_tags'),
+  status: text('status').notNull().default('generated'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+}, (table) => [
+  index('idx_vc_recording_file').on(table.recordingFileId),
+  index('idx_vc_history').on(table.historyId),
+  index('idx_vc_status').on(table.status),
 ])

@@ -11,6 +11,8 @@ export interface Account {
   name: string
   platform?: string
   avatarUrl?: string | null
+  tags?: string[] | null
+  contentStyle?: string | null
 }
 
 interface AccountsStore {
@@ -36,16 +38,18 @@ export const useAccounts = create<AccountsStore>()(
 
       loadFromDatabase: async () => {
         try {
-          const accounts: { id: string; accountName: string; platform: string; avatarUrl: string | null }[] = await window.ipcRenderer.invoke(
+          const accounts: { id: string; accountName: string; platform: string; avatarUrl: string | null; tags: string[] | null; contentStyle: string | null }[] = await window.ipcRenderer.invoke(
             IPC_CHANNELS.account.getAllAccounts,
           )
           if (accounts.length > 0) {
             set(state => {
-              state.accounts = accounts.map((acc: { id: string; accountName: string; platform: string; avatarUrl: string | null }) => ({
+              state.accounts = accounts.map((acc: { id: string; accountName: string; platform: string; avatarUrl: string | null; tags: string[] | null; contentStyle: string | null }) => ({
                 id: acc.id,
                 name: acc.accountName,
                 platform: acc.platform,
                 avatarUrl: acc.avatarUrl,
+                tags: acc.tags,
+                contentStyle: acc.contentStyle,
               }))
               if (!state.accounts.find(a => a.id === state.currentAccountId)) {
                 state.currentAccountId = state.accounts[0]?.id || 'default'

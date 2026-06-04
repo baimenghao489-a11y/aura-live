@@ -22,6 +22,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/useToast'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 import {
   useContentMonitor,
   platformLabels,
@@ -54,11 +55,17 @@ export default function ContentMonitorPage() {
   const navigate = useNavigate()
 
   const [showAddDialog, setShowAddDialog] = useState(false)
-  const [addForm, setAddForm] = useState({ platform: 'douyin', authorId: '', authorName: '', homeUrl: '', isNotify: true, notifyScheduleTime: '' })
+  const [addForm, setAddForm] = useState({ platform: 'douyin', authorId: '', authorName: '', homeUrl: '', isNotify: true, notifyScheduleTime: '', checkIntervalSeconds: 3600 })
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!loaded) loadTargets()
+    // Load default interval from settings
+    window.ipcRenderer.invoke(IPC_CHANNELS.app.loadMonitorConfig).then((config: MonitorConfig | null) => {
+      if (config?.contentCheckInterval) {
+        setAddForm(prev => ({ ...prev, checkIntervalSeconds: config.contentCheckInterval! }))
+      }
+    }).catch(() => {})
   }, [loaded, loadTargets])
 
   async function handleAdd() {
@@ -75,9 +82,10 @@ export default function ContentMonitorPage() {
         homeUrl: addForm.homeUrl || undefined,
         isNotify: addForm.isNotify,
         notifyScheduleTime: addForm.notifyScheduleTime || undefined,
+        checkIntervalSeconds: addForm.checkIntervalSeconds,
       })
       setShowAddDialog(false)
-      setAddForm({ platform: 'douyin', authorId: '', authorName: '', homeUrl: '', isNotify: true, notifyScheduleTime: '' })
+      setAddForm({ platform: 'douyin', authorId: '', authorName: '', homeUrl: '', isNotify: true, notifyScheduleTime: '', checkIntervalSeconds: 3600 })
       toast.success('添加成功')
     } catch (e: any) {
       toast.error(e.message || '添加失败')
@@ -237,6 +245,25 @@ export default function ContentMonitorPage() {
                 onChange={e => setAddForm({ ...addForm, homeUrl: e.target.value })}
                 placeholder="博主首页链接（选填）"
               />
+            </div>
+            <div className="space-y-2">
+              <Label>检测间隔（秒）</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  min={60}
+                  max={86400}
+                  value={addForm.checkIntervalSeconds}
+                  onChange={e => setAddForm({ ...addForm, checkIntervalSeconds: Math.max(60, Math.min(86400, parseInt(e.target.value) || 3600)) })}
+                  className="w-24"
+                />
+                <span className="text-xs text-muted-foreground">
+                  {addForm.checkIntervalSeconds < 3600
+                    ? `每 ${Math.round(addForm.checkIntervalSeconds / 60)} 分钟`
+                    : `每 ${Math.round(addForm.checkIntervalSeconds / 3600)} 小时`}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">建议 1800~7200 秒（30 分钟~2 小时）</p>
             </div>
             <div className="space-y-3 border-t pt-4">
               <Label>推送通知</Label>

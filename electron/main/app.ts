@@ -6,6 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { emitter } from './event/eventBus'
 import { updateManager } from './managers/UpdateManager'
+import { videoServer } from './services/VideoServer'
 import { providerService } from './services/ProviderService'
 import windowManager from './windowManager'
 import './ipc'
@@ -14,6 +15,7 @@ import { accountManager } from './managers/AccountManager'
 import { initDatabase, migrateFromJSON } from './database'
 import { monitorManager } from './monitor/MonitorManager'
 import { contentMonitorManager } from './monitor/ContentMonitorManager'
+import { recordingManager } from './recording/RecordingManager'
 import { fetchDouyinUserPosts } from './monitor/DouyinContentFetcher'
 import { testAllChannels } from './notifier/NotifierManager'
 import { recoverStaleTasks } from './ipc/videoTask'
@@ -142,12 +144,15 @@ async function createWindow() {
 app
   .whenReady()
   .then(logStartupInfo)
+  .then(() => videoServer.start())
   .then(() => {
     const userDataPath = app.getPath('userData')
     initDatabase(userDataPath)
     migrateFromJSON(userDataPath)
     recoverStaleTasks()
     monitorManager.initialize()
+    recordingManager.loadFromDatabase()
+    recordingManager.onDatabaseReady()
     contentMonitorManager.registerPlatform('douyin', fetchDouyinUserPosts)
     contentMonitorManager.initialize()
   })

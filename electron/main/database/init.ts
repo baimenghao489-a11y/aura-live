@@ -487,6 +487,77 @@ function migrateDatabase(sqlite: Database.Database) {
   }
   logger.info('live_room_snapshots 罗盘数据列迁移完成')
 
+  // accounts 表新增 tags 和 content_style 字段
+  try { sqlite.exec('ALTER TABLE accounts ADD COLUMN tags TEXT') } catch {}
+  try { sqlite.exec('ALTER TABLE accounts ADD COLUMN content_style TEXT') } catch {}
+  logger.info('accounts 标签字段迁移完成')
+
+  // 新增 video_clips 表
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS video_clips (
+      id TEXT PRIMARY KEY,
+      recording_file_id TEXT NOT NULL,
+      history_id TEXT,
+      start_ms INTEGER NOT NULL,
+      end_ms INTEGER NOT NULL,
+      duration_ms INTEGER NOT NULL,
+      video_path TEXT NOT NULL,
+      cover_path TEXT,
+      heat_score INTEGER NOT NULL DEFAULT 0,
+      highlight_type TEXT,
+      ai_title TEXT,
+      ai_description TEXT,
+      ai_tags TEXT,
+      status TEXT NOT NULL DEFAULT 'generated',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_vc_recording_file ON video_clips(recording_file_id);
+    CREATE INDEX IF NOT EXISTS idx_vc_history ON video_clips(history_id);
+    CREATE INDEX IF NOT EXISTS idx_vc_status ON video_clips(status);
+  `)
+
+  // 迁移：recording_files 表新增 transcription 列
+  try { sqlite.exec('ALTER TABLE recording_files ADD COLUMN transcription TEXT') } catch {}
+  logger.info('recording_files transcription 列迁移完成')
+
+  // 迁移：recording_files 表新增 host_name / platform / start_time / end_time 列
+  try { sqlite.exec('ALTER TABLE recording_files ADD COLUMN host_name TEXT NOT NULL DEFAULT \'\'') } catch {}
+  try { sqlite.exec('ALTER TABLE recording_files ADD COLUMN platform TEXT NOT NULL DEFAULT \'douyin\'') } catch {}
+  try { sqlite.exec('ALTER TABLE recording_files ADD COLUMN start_time INTEGER NOT NULL DEFAULT 0') } catch {}
+  try { sqlite.exec('ALTER TABLE recording_files ADD COLUMN end_time INTEGER NOT NULL DEFAULT 0') } catch {}
+  logger.info('recording_files host_name/platform/start_time/end_time 列迁移完成')
+
+  // 回填已有录制文件数据：recording_files.id = ${targetId}_${timestamp}
+  // 从 recordings 表关联补全 host_name / platform / start_time
+  try {
+    const legacyRows = sqlite.prepare(`
+      SELECT rf.id, substr(rf.id, 0, instr(rf.id, '_')) AS target_id
+      FROM recording_files rf
+      WHERE rf.host_name = '' OR rf.start_time = 0
+    `).all() as { id: string; target_id: string }[]
+    if (legacyRows.length > 0) {
+      logger.info(`回填 ${legacyRows.length} 个录制文件的元数据...`)
+      const updateStmt = sqlite.prepare(`
+        UPDATE recording_files SET host_name = ?, platform = ?, start_time = ? WHERE id = ?
+      `)
+      for (const row of legacyRows) {
+        const targetId = row.target_id
+        if (!targetId) continue
+        const recRows = sqlite.prepare(
+          'SELECT host_name, platform, started_at FROM recordings WHERE target_id = ? LIMIT 1'
+        ).all(targetId) as { host_name: string; platform: string; started_at: number }[]
+        if (recRows.length > 0) {
+          const r = recRows[0]
+          updateStmt.run(r.host_name || '', r.platform || 'douyin', r.started_at || 0, row.id)
+        }
+      }
+      logger.info('recording_files 已有数据回填完成')
+    }
+  } catch (err) {
+    logger.warn('回填录制文件元数据出错', err)
+  }
+
   logger.info('数据库迁移完成')
 }
 

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon, RssIcon, TrendingUpIcon } from 'lucide-react'
+import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon, RssIcon, TrendingUpIcon, FilmIcon } from 'lucide-react'
 import { abilities, autoReplyPlatforms } from '@/abilities'
 import { useCurrentAutoMessage } from '@/hooks/useAutoMessage'
 import { useCurrentAutoPopUp } from '@/hooks/useAutoPopUp'
@@ -65,6 +65,7 @@ export default function Sidebar() {
       items: [
         { path: '/record', name: '录制任务', isRunning: isRecording, icon: <VideoIcon className="w-5 h-5" /> },
         { path: '/record/files', name: '录制文件', icon: <FolderOpenIcon className="w-5 h-5" /> },
+        { path: '/clips', name: '切片库', icon: <FilmIcon className="w-5 h-5" /> },
       ],
     },
     {

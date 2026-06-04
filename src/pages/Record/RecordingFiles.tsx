@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ExternalLinkIcon, FolderOpenIcon, Trash2Icon, SparklesIcon, VideoIcon, Loader2Icon, CheckCircle2Icon, XCircleIcon, ClockIcon, EyeIcon } from 'lucide-react'
+import { ArrowLeftIcon, ExternalLinkIcon, FolderOpenIcon, Trash2Icon, SparklesIcon, VideoIcon, Loader2Icon, CheckCircle2Icon, XCircleIcon, ClockIcon, EyeIcon, RefreshCwIcon } from 'lucide-react'
 import React, { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router'
 import { Title } from '@/components/common/Title'
@@ -108,14 +108,28 @@ export default function RecordingFilesPage() {
   const navigate = useNavigate()
   const files = useRecordingStore(s => s.files)
   const tasks = useVideoTaskStore(s => s.tasks)
-  const { loadFiles, openFolder, deleteFile } = useRecordingActions()
+  const { loadFiles, openFolder, deleteFile, syncFiles } = useRecordingActions()
   const { loadTasks, createTask, deleteTask } = useVideoTaskActions()
   const [creatingMap, setCreatingMap] = React.useState<Record<string, boolean>>({})
+  const [syncing, setSyncing] = React.useState(false)
 
   useEffect(() => {
     loadFiles()
     loadTasks()
   }, [])
+
+  const handleSyncFromDisk = async () => {
+    setSyncing(true)
+    try {
+      const result = await syncFiles()
+      if (result.synced && result.imported > 0) {
+        // files already reloaded in syncFiles
+      }
+    } catch (err) {
+      console.error('同步文件失败:', err)
+    }
+    setSyncing(false)
+  }
 
   const groupedByDate = useMemo(() => {
     return files.reduce<Record<string, RecordingFile[]>>((acc, file) => {
@@ -151,10 +165,16 @@ export default function RecordingFilesPage() {
           <ArrowLeftIcon className="h-5 w-5" />
         </Button>
         <Title title="视频分析" description="管理录制文件，启动 AI 视频分析" />
-        <Button variant="outline" size="sm" onClick={openFolder} className="ml-auto">
-          <FolderOpenIcon className="mr-1.5 h-4 w-4" />
-          打开文件夹
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleSyncFromDisk} disabled={syncing}>
+            <RefreshCwIcon className={`mr-1.5 h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? '同步中...' : '从磁盘同步'}
+          </Button>
+          <Button variant="outline" size="sm" onClick={openFolder}>
+            <FolderOpenIcon className="mr-1.5 h-4 w-4" />
+            打开文件夹
+          </Button>
+        </div>
       </div>
 
       {files.length === 0 ? (

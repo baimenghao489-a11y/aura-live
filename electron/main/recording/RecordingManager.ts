@@ -5,6 +5,7 @@ import { createLogger } from '#/logger'
 import windowManager from '#/windowManager'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { recordingDao } from '#/database'
+import { ffmpegService, detectActualFormat } from '#/services/FFmpegService'
 import { RecordingSession } from './RecordingSession'
 
 const logger = createLogger('RecordingManager')
@@ -15,7 +16,7 @@ const DEFAULT_CONFIG: RecordingConfig = {
   autoRecord: false,
   segmentDuration: 3600,
   maxRetentionDays: 30,
-  format: 'flv',
+  format: 'mp4',
   quality: 'best',
 }
 
@@ -24,13 +25,54 @@ export class RecordingManager {
   private files: RecordingFile[] = []
   private config: RecordingConfig = { ...DEFAULT_CONFIG }
   private broadcastInterval: ReturnType<typeof setInterval> | null = null
+  private dbReady = false
 
   constructor() {
     this.loadPersistedData()
     this.loadConfig()
   }
 
+  /** Call this after initDatabase() to sync in-memory files to DB */
+  onDatabaseReady(): void {
+    this.dbReady = true
+    // Persist any files that were loaded from disk before DB was ready
+    try {
+      for (const file of this.files) {
+        this.saveToDatabase(file)
+      }
+      logger.info(`延迟写入数据库完成: ${this.files.length} 个文件`)
+    } catch (err) {
+      logger.warn('延迟写入数据库失败', err)
+    }
+  }
+
   private loadPersistedData(): void {
+    // DB may not be available yet — only load from JSON/disk at startup
+    // DB data will be loaded later when recordingDao is imported
+
+    // 1. Try loading from JSON fallback
+    try {
+      const dataFilePath = path.join(process.cwd(), 'recording-data.json')
+      if (fs.existsSync(dataFilePath)) {
+        const raw = JSON.parse(fs.readFileSync(dataFilePath, 'utf-8'))
+        if (Array.isArray(raw.files)) {
+          this.files = raw.files
+          logger.info(`从 JSON 加载录制数据: ${this.files.length} 个文件记录`)
+        }
+      }
+    } catch (err) {
+      logger.warn('加载录制数据失败', err)
+    }
+
+    // 2. Always scan output directory for orphaned files on disk
+    this.scanOutputDirectory()
+  }
+
+  /**
+   * Load files from DB after database is initialized.
+   * Called externally after initDatabase().
+   */
+  loadFromDatabase(): void {
     try {
       const dbFiles = recordingDao.getAllFiles()
       if (dbFiles.length > 0) {
@@ -38,31 +80,130 @@ export class RecordingManager {
           id: f.id,
           fileName: path.basename(f.filePath),
           filePath: f.filePath,
-          platform: f.recordingId.includes('_') ? f.recordingId.split('_')[0] as any : 'douyin',
-          hostName: '',
-          startTime: f.createdAt,
-          endTime: f.createdAt + (f.durationSeconds || 0) * 1000,
+          platform: f.platform as MonitorPlatform,
+          hostName: f.hostName || '',
+          startTime: f.startTime || f.createdAt,
+          endTime: f.endTime || f.createdAt,
           duration: f.durationSeconds || 0,
           fileSize: f.fileSize,
           format: f.fileFormat,
+          resolution: f.resolution || undefined,
         }))
         logger.info(`从数据库加载录制文件: ${this.files.length} 个`)
-        return
       }
     } catch (err) {
-      logger.warn('从数据库加载录制文件失败，尝试 JSON 文件', err)
+      logger.warn('从数据库加载录制文件失败', err)
+    }
+  }
+
+  /**
+   * Scan the output directory for video files that exist on disk
+   * but are not registered in this.files. Import them automatically.
+   */
+  scanOutputDirectory(): number {
+    const outputDir = this.config.outputDir || DEFAULT_OUTPUT_DIR
+    if (!fs.existsSync(outputDir)) {
+      logger.info(`输出目录不存在，跳过扫描: ${outputDir}`)
+      return 0
     }
 
+    const knownPaths = new Set(this.files.map(f => f.filePath.replace(/\\/g, '/')))
+    let foundCount = 0
+    let importedCount = 0
+
+    // Walk directory: {outputDir}/{platform}/{hostName}/*.ext
     try {
-      const dataFilePath = path.join(process.cwd(), 'recording-data.json')
-      if (fs.existsSync(dataFilePath)) {
-        const raw = JSON.parse(fs.readFileSync(dataFilePath, 'utf-8'))
-        if (Array.isArray(raw.files)) this.files = raw.files
-        logger.info(`从 JSON 加载录制数据: ${this.files.length} 个文件记录`)
+      const platformDirs = fs.readdirSync(outputDir, { withFileTypes: true })
+      for (const platformDir of platformDirs) {
+        if (!platformDir.isDirectory()) continue
+        const platform = platformDir.name as MonitorPlatform
+        const hostDirPath = path.join(outputDir, platformDir.name)
+
+        const hostDirs = fs.readdirSync(hostDirPath, { withFileTypes: true })
+        for (const hostDir of hostDirs) {
+          if (!hostDir.isDirectory()) continue
+          const hostName = hostDir.name
+          const fileDirPath = path.join(hostDirPath, hostDir.name)
+
+          const files = fs.readdirSync(fileDirPath, { withFileTypes: true })
+          for (const file of files) {
+            if (!file.isFile()) continue
+            const ext = path.extname(file.name).toLowerCase()
+            if (!['.mp4', '.flv', '.ts', '.mkv', '.avi', '.mov'].includes(ext)) continue
+
+            const filePath = path.join(fileDirPath, file.name)
+            const normalizedPath = filePath.replace(/\\/g, '/')
+
+            if (knownPaths.has(normalizedPath)) continue
+
+            // Orphaned file found — import it
+            try {
+              const stat = fs.statSync(filePath)
+              const fileBaseName = path.basename(filePath, ext)
+              let fileStartTime = stat.birthtimeMs || stat.mtimeMs || Date.now()
+              const tsMatch = fileBaseName.match(/(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})/)
+              if (tsMatch) {
+                fileStartTime = new Date(tsMatch[1].replace(/-/g, '/')).getTime()
+              }
+
+              // For FLV files, fire background conversion to MP4 (don't block scan)
+              let finalPath = filePath
+              let finalFormat = detectActualFormat(filePath, ext.slice(1))
+              const actualIsFlv = finalFormat === 'flv'
+              if (actualIsFlv) {
+                ffmpegService.convertToMp4(filePath).then(mp4Path => {
+                  if (mp4Path !== filePath) {
+                    // Update in-memory file record and database
+                    const idx = this.files.findIndex(f => f.filePath === filePath)
+                    if (idx !== -1) {
+                      this.files[idx].filePath = mp4Path
+                      this.files[idx].fileName = path.basename(mp4Path)
+                      this.files[idx].format = 'mp4'
+                      const mp4Stat = fs.statSync(mp4Path)
+                      this.files[idx].fileSize = mp4Stat.size
+                      logger.info(`FLV→MP4 转换完成: ${path.basename(mp4Path)}`)
+                    }
+                    try { fs.unlinkSync(filePath) } catch {}
+                  }
+                }).catch(err => logger.warn(`FLV→MP4 背景转换失败: ${filePath}`, err))
+              }
+
+              const fileId = `orphan_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+
+              const recordingFile: RecordingFile = {
+                id: fileId,
+                fileName: path.basename(finalPath),
+                filePath: finalPath,
+                platform,
+                hostName,
+                startTime: fileStartTime,
+                endTime: fileStartTime + Math.round((stat.mtimeMs - fileStartTime) || 0),
+                duration: Math.round(((stat.mtimeMs - fileStartTime) || 0) / 1000),
+                fileSize: stat.size,
+                format: finalFormat,
+                resolution: undefined,
+              }
+
+              this.files.unshift(recordingFile)
+              this.saveToDatabase(recordingFile)
+              importedCount++
+              logger.info(`导入孤立文件: ${hostName}/${path.basename(finalPath)}`)
+            } catch (fileErr) {
+              logger.warn(`扫描文件失败: ${filePath}`, fileErr)
+            }
+            foundCount++
+          }
+        }
       }
     } catch (err) {
-      logger.warn('加载录制数据失败', err)
+      logger.warn('扫描输出目录失败', err)
     }
+
+    if (importedCount > 0) {
+      logger.info(`文件系统扫描完成: 发现 ${foundCount} 个视频文件，导入 ${importedCount} 个新文件`)
+    }
+
+    return importedCount
   }
 
   private saveToJsonFile(): void {
@@ -75,10 +216,18 @@ export class RecordingManager {
   }
 
   private saveToDatabase(file: RecordingFile): void {
+    if (!this.dbReady) {
+      // DB not initialized yet — will be synced later by onDatabaseReady()
+      return
+    }
     try {
       recordingDao.insertFile({
         id: file.id,
         recordingId: `${file.platform}_${file.startTime}`,
+        hostName: file.hostName || '',
+        platform: file.platform,
+        startTime: file.startTime,
+        endTime: file.endTime,
         filePath: file.filePath,
         fileSize: file.fileSize,
         fileFormat: file.format,
@@ -160,7 +309,7 @@ export class RecordingManager {
 
     this.loadConfig()
 
-    const session = new RecordingSession(targetId, streamUrl, hostName, platform)
+    const session = new RecordingSession(targetId, streamUrl, hostName, platform, this.config.format)
     const success = await session.start(this.config.outputDir)
 
     if (success) {
@@ -172,7 +321,7 @@ export class RecordingManager {
     return success
   }
 
-  stopRecording(targetId: string): void {
+  async stopRecording(targetId: string): Promise<void> {
     const session = this.sessions.get(targetId)
     if (!session) return
 
@@ -180,18 +329,38 @@ export class RecordingManager {
     session.stop()
 
     if (task.outputPath && fs.existsSync(task.outputPath)) {
+      let finalPath = task.outputPath
+      let finalFormat = detectActualFormat(task.outputPath, session.format)
       const stat = fs.statSync(task.outputPath)
+
+      // Auto-convert FLV to MP4 (HTML5 <video> doesn't support FLV)
+      if (finalFormat === 'flv' || path.extname(task.outputPath).toLowerCase() === '.flv') {
+        try {
+          const mp4Path = await ffmpegService.convertToMp4(task.outputPath)
+          if (mp4Path !== task.outputPath) {
+            finalPath = mp4Path
+            finalFormat = 'mp4'
+            // Delete the original FLV file after successful conversion
+            try { fs.unlinkSync(task.outputPath) } catch {}
+          }
+        } catch (err) {
+          logger.error(`FLV→MP4 转换失败: ${path.basename(task.outputPath)}`, err)
+          // Fall back to original FLV file
+        }
+      }
+
+      const finalStat = fs.statSync(finalPath)
       const file: RecordingFile = {
         id: `${targetId}_${Date.now()}`,
-        fileName: path.basename(task.outputPath),
-        filePath: task.outputPath,
+        fileName: path.basename(finalPath),
+        filePath: finalPath,
         platform: task.platform,
         hostName: task.hostName,
         startTime: task.startTime,
         endTime: Date.now(),
         duration: task.duration,
-        fileSize: stat.size,
-        format: session.format,
+        fileSize: finalStat.size,
+        format: finalFormat,
       }
       this.files.unshift(file)
       this.saveToDatabase(file)

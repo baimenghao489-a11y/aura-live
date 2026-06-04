@@ -31,36 +31,47 @@ export class VisionService {
 
   async analyzeFrames(frames: { filePath: string; timestampMs: number }[]): Promise<FrameAnalysis[]> {
     const results: FrameAnalysis[] = []
-    const batchSize = 3
 
-    for (let i = 0; i < frames.length; i += batchSize) {
-      const batch = frames.slice(i, i + batchSize)
-      const promises = batch.map(frame => this.analyzeSingleFrame(frame))
-      const batchResults = await Promise.allSettled(promises)
-
-      for (let j = 0; j < batch.length; j++) {
-        const result = batchResults[j]
-        if (result.status === 'fulfilled') {
-          results.push(result.value)
-        } else {
-          logger.warn(`帧分析失败 [${batch[j].timestampMs}ms]: ${result.reason}`)
-          results.push({
-            timestampMs: batch[j].timestampMs,
-            sceneType: '分析失败',
-            composition: '',
-            cameraMovement: '',
-            emotion: '',
-            onScreenText: '',
-            description: '',
-            products: [],
-            actions: [],
-          })
-        }
-      }
+    for (const frame of frames) {
+      // 单帧串行处理，避免并发触发API限流
+      const result = await this.analyzeSingleFrameWithRetry(frame, 1)
+      results.push(result)
     }
 
     logger.info(`视觉分析完成: ${results.length}/${frames.length} 帧`)
     return results
+  }
+
+  /**
+   * 单帧分析 + 自动重试
+   */
+  private async analyzeSingleFrameWithRetry(
+    frame: { filePath: string; timestampMs: number },
+    retries: number,
+  ): Promise<FrameAnalysis> {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        return await this.analyzeSingleFrame(frame)
+      } catch (err) {
+        logger.warn(`帧分析失败 [${frame.timestampMs}ms] (尝试 ${attempt + 1}/${retries + 1}): ${err}`)
+        if (attempt < retries) {
+          // 等待1s后重试
+          await new Promise(r => setTimeout(r, 1000))
+        }
+      }
+    }
+    // 所有重试失败，返回空结果
+    return {
+      timestampMs: frame.timestampMs,
+      sceneType: '',
+      composition: '',
+      cameraMovement: '',
+      emotion: '',
+      onScreenText: '',
+      description: '',
+      products: [],
+      actions: [],
+    }
   }
 
   private async analyzeSingleFrame(frame: { filePath: string; timestampMs: number }): Promise<FrameAnalysis> {
