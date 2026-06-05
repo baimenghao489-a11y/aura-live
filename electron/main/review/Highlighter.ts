@@ -1,19 +1,25 @@
 import { createLogger } from '#/logger'
+import { barrageAnalyzer, type BarrageMessage } from '#/services/BarrageAnalyzer'
 
 const logger = createLogger('Highlighter')
 
 export interface HighlightMoment {
-  type: 'peak_viewers' | 'comment_burst' | 'order_peak' | 'gift_peak' | 'traffic_spike'
+  type: 'peak_viewers' | 'comment_burst' | 'order_peak' | 'gift_peak' | 'traffic_spike' | 'barrage_highlight'
   title: string
   timestamp: number
   duration: number
   metrics: { label: string; value: string | number; change?: string }[]
   description: string
   recordingOffset?: number
+  // 弹幕高光扩展字段
+  heatScore?: number
+  topKeywords?: { word: string; count: number }[]
+  positiveRatio?: number
 }
 
 export interface HighlightOptions {
   recordingStartTime?: number
+  barrageMessages?: BarrageMessage[]
 }
 
 export function findHighlights(
@@ -37,6 +43,30 @@ export function findHighlights(
 
   const giftPeaks = findGiftPeaks(sortedSnaps)
   highlights.push(...giftPeaks)
+
+  // 弹幕文本高光分析
+  if (options.barrageMessages && options.barrageMessages.length > 0 && options.recordingStartTime) {
+    const barrageResult = barrageAnalyzer.analyze(options.barrageMessages, options.recordingStartTime)
+    for (const bh of barrageResult.highlights) {
+      const keywordStr = bh.topKeywords.slice(0, 3).map(k => `${k.word}(${k.count})`).join(' ')
+      highlights.push({
+        type: 'barrage_highlight',
+        title: `弹幕爆发 - ${formatTime(options.recordingStartTime + bh.startMs)}`,
+        timestamp: options.recordingStartTime + bh.startMs,
+        duration: Math.round((bh.endMs - bh.startMs) / 1000),
+        metrics: [
+          { label: '弹幕数', value: bh.messageCount },
+          { label: '热度', value: bh.heatScore },
+          { label: '正面情绪', value: `${Math.round((bh.positiveRatio || 0) * 100)}%` },
+        ],
+        description: bh.summary,
+        recordingOffset: bh.startMs,
+        heatScore: bh.heatScore,
+        topKeywords: bh.topKeywords,
+        positiveRatio: bh.positiveRatio,
+      })
+    }
+  }
 
   if (options.recordingStartTime) {
     for (const h of highlights) {

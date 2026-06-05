@@ -30,13 +30,10 @@ export class VisionService {
   }
 
   async analyzeFrames(frames: { filePath: string; timestampMs: number }[]): Promise<FrameAnalysis[]> {
-    const results: FrameAnalysis[] = []
-
-    for (const frame of frames) {
-      // 单帧串行处理，避免并发触发API限流
-      const result = await this.analyzeSingleFrameWithRetry(frame, 1)
-      results.push(result)
-    }
+    // 并发处理所有帧（3帧并发），参考 viral-video-analyzer 的 asyncio.gather 模式
+    const results: FrameAnalysis[] = await Promise.all(
+      frames.map(frame => this.analyzeSingleFrameWithRetry(frame, 1))
+    )
 
     logger.info(`视觉分析完成: ${results.length}/${frames.length} 帧`)
     return results

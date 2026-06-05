@@ -244,6 +244,16 @@ export class MonitorManager {
           orderCount: d.orderCount ?? null,
           onlineCount: d.onlineCount ?? null,
           totalUserCount: d.totalUserCount ?? null,
+          totalPV: null, feedPV: null, feedRatio: null,
+          squarePV: null, squareRatio: null,
+          searchPV: null, searchRatio: null,
+          videoPV: null, videoRatio: null,
+          otherPV: null, otherRatio: null,
+          uvValue: null, payAmt: null, payCnt: null,
+          gpm: null, avgOrderPrice: null, orderConversionRate: null,
+          paidPV: null, paidRatio: null,
+          paidCost: null, paidDirectGMV: null,
+          paidDirectROI: null, paidOverallROI: null,
           rawData: d as unknown as Record<string, unknown>,
         })
       } catch (err) {

@@ -204,7 +204,7 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.contentMonitor.openFolder]: (params: { filePath: string }) => void
   [IPC_CHANNELS.tasks.contentMonitor.startVideoAnalysis]: (params: { awemeId: string; authorName: string; targetId: string; title?: string }) => Promise<{ success: boolean; task?: any; error?: string }>
   [IPC_CHANNELS.tasks.contentMonitor.transcribeVideoContent]: (params: { awemeId: string; authorName: string; targetId: string; title?: string; filePath?: string }) => Promise<{ success: boolean; segments?: Array<{ startMs: number; endMs: number; text: string }>; fullText?: string; error?: string }>
-  [IPC_CHANNELS.tasks.contentMonitor.analyzeVideoContent]: (params: { awemeId: string; targetId: string; title?: string }) => Promise<{ success: boolean; reviewId?: string; error?: string }>
+  [IPC_CHANNELS.tasks.contentMonitor.analyzeVideoContent]: (params: { awemeId: string; targetId: string; title?: string; authorName?: string }) => Promise<{ success: boolean; reviewId?: string; error?: string }>
 
   // Updater
   [IPC_CHANNELS.updater.checkUpdate]: () => Promise<
@@ -223,6 +223,10 @@ export interface IpcChannels {
   [IPC_CHANNELS.chrome.toggleDevTools]: () => void
   [IPC_CHANNELS.chrome.setPath]: (path: string) => void
   [IPC_CHANNELS.chrome.saveState]: (accountId: string, state: string) => void
+
+  // 抖音 Cookie
+  [IPC_CHANNELS.douyinCookie.get]: () => { cookie: string; updatedAt: number | null; exists: boolean }
+  [IPC_CHANNELS.douyinCookie.set]: (cookie: string) => boolean
 
   // App
   [IPC_CHANNELS.app.openLogFolder]: () => void

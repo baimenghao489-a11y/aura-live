@@ -1,8 +1,18 @@
+import * as path from 'node:path'
 import { createLogger } from '#/logger'
 import { douyinCookieManager } from './DouyinCookieManager'
 import type { ContentItem } from './ContentMonitor'
 
 const logger = createLogger('DouyinContentFetcher')
+
+let _downloadBasePath = ''
+
+/**
+ * 设置内容下载存储的根目录。需在 app ready 后调用。
+ */
+export function setContentDownloadPath(userDataPath: string): void {
+  _downloadBasePath = path.join(userDataPath, 'Downloads', 'ContentMonitor')
+}
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36'
 
@@ -78,9 +88,9 @@ export async function fetchDouyinUserPosts(secUserId: string, authorName: string
       return []
     }
 
-    const items: ContentItem[] = data.aweme_list.map(aweme => {
+    const items: ContentItem[] = data.aweme_list.map((aweme: any) => {
       const playUrls = aweme.video?.play_addr?.url_list
-      const downloadUrl = playUrls?.find(u => u.startsWith('http'))
+      const downloadUrl = (playUrls as string[])?.find(u => u.startsWith('http'))
       return {
         id: aweme.aweme_id,
         title: aweme.desc || '',
@@ -111,9 +121,9 @@ export async function downloadDouyinVideo(
   },
 ): Promise<string | null> {
   const fs = await import('node:fs')
-  const path = await import('node:path')
 
-  const outputDir = path.join(process.cwd(), 'Downloads', 'ContentMonitor', 'douyin', authorName.replace(/[<>:"/\\|?*]/g, '_'))
+  const base = _downloadBasePath || path.join(process.cwd(), 'Downloads', 'ContentMonitor')
+  const outputDir = path.join(base, 'douyin', authorName.replace(/[<>:"/\\|?*]/g, '_'))
   fs.mkdirSync(outputDir, { recursive: true })
 
   const titlePart = options?.title
@@ -246,7 +256,7 @@ async function getDownloadUrlFromAwemeId(awemeId: string): Promise<string | null
     if (data.status_code !== 0 || !data.aweme_detail) return null
 
     const playUrls = data.aweme_detail.video?.play_addr?.url_list
-    return playUrls?.find(u => u.startsWith('http')) || null
+    return playUrls?.find((u: string) => u.startsWith('http')) || null
   } catch (error) {
     logger.error(`获取抖音视频下载地址失败: ${awemeId}`, error)
     return null

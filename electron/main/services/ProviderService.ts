@@ -31,7 +31,7 @@ const PROVIDERS_CACHE_FILE = 'providers.cache.json'
 export class ProviderService {
   private logger = createLogger('ProviderService')
   private cachePath: string
-  private _providers: Record<string, ProviderInfo> = { ...defaultProviders }
+  private _providers: Record<string, ProviderInfo> = JSON.parse(JSON.stringify(defaultProviders))
 
   constructor() {
     this.cachePath = path.join(app.getPath('userData'), PROVIDERS_CACHE_FILE)
@@ -70,7 +70,7 @@ export class ProviderService {
           throw new Error(`HTTP ${response.status} ${response.statusText}`)
         }
         const data: Record<string, ProviderInfo> = await response.json()
-        this._providers = { ...defaultProviders, ...data }
+        this._providers = { ...JSON.parse(JSON.stringify(defaultProviders)), ...data }
         await fs.writeFile(this.cachePath, JSON.stringify(this._providers, null, 2), 'utf-8')
         emitter.emit('providers-updated', this._providers)
         this.logger.success(`已从 CDN 更新 providers: ${url}`)

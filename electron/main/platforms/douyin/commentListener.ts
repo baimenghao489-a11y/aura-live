@@ -594,6 +594,19 @@ export class CompassListener implements ICommentListener {
       fanBuyerCount: overview.fan_buyer_count ?? 0,
       avgOrderPrice: overview.avg_order_price ?? 0,
       orderConversionRate: overview.order_conversion_rate ?? 0,
+      payAmt: overview.pay_amt ?? 0,
+      payCnt: overview.pay_cnt ?? 0,
+      payUcnt: overview.pay_ucnt ?? 0,
+      gpm: overview.gpm ?? 0,
+      viewUv: overview.view_uv ?? 0,
+      onlineUserCnt: overview.online_user_cnt ?? 0,
+      viewingRate: overview.viewing_rate ?? 0,
+      interactionRate: overview.interaction_rate ?? 0,
+      perCapitaViewingTime: overview.per_capita_viewing_time ?? 0,
+      attentionRate: overview.attention_rate ?? 0,
+      incrFansCnt: overview.incr_fans_cnt ?? 0,
+      commentCnt: overview.comment_cnt ?? 0,
+      newPayAmt: overview.new_pay_amt ?? 0,
     }
     this.conversionBuffer.push(conversion)
   }
@@ -766,10 +779,10 @@ export class CompassListener implements ICommentListener {
     const d = data?.data
     if (!d) return
 
-    // 解析自然流量渠道数据
-    const naturalData: Array<{ channel_name: string; watch_ratio: number; pay_ratio: number; gpm: number; pay_amt: number }> = d.natural_data || []
+    // 解析自然流量渠道数据（字段可能是 { value: number } 格式）
+    const naturalData: Array<{ channel_name: string; watch_ratio?: any; pay_ratio?: any; gpm?: any; pay_amt?: any }> = d.natural_data || []
     // 解析付费流量渠道数据（日志被截断，可能还有 paid_data）
-    const paidData: Array<{ channel_name: string; watch_ratio: number; pay_ratio: number; gpm: number; pay_amt: number }> = d.paid_data || []
+    const paidData: Array<{ channel_name: string; watch_ratio?: any; pay_ratio?: any; gpm?: any; pay_amt?: any }> = d.paid_data || []
 
     logger.info(`📊 流量分布: 自然渠道=${naturalData.length}个, 付费渠道=${paidData.length}个`)
 

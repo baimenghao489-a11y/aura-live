@@ -285,7 +285,7 @@ export function registerContentMonitorIPC() {
         } else {
           liveReviewDao.insertLiveReview({
             id: awemeId,
-            historyId: '',
+            historyId: awemeId,
             targetId,
             accountId: null,
             summaryJson: '',
@@ -319,18 +319,47 @@ export function registerContentMonitorIPC() {
   // === Two-step video processing: Step 2 — AI Analysis ===
   typedIpcMainHandle(
     IPC_CHANNELS.tasks.contentMonitor.analyzeVideoContent,
-    async (_, { awemeId, targetId, title }: { awemeId: string; targetId: string; title?: string }) => {
+    async (_, { awemeId, targetId, title, authorName }: { awemeId: string; targetId: string; title?: string; authorName?: string }) => {
       logger.info(`内容监测AI分析: awemeId=${awemeId}`)
 
-      // Retrieve stored transcript data
-      const stored = transcribeStore.get(awemeId)
+      // Try in-memory store first, fall back to database if available
+      let stored = transcribeStore.get(awemeId)
+      if (!stored) {
+        // Check database for existing transcribed data
+        const existingReview = liveReviewDao.getReviewById(awemeId)
+        if (existingReview?.notes) {
+          try {
+            const parsed = JSON.parse(existingReview.notes)
+            const data = parsed.status ? parsed.data : parsed
+            if (data?.transcript?.segments) {
+              logger.info(`内容监测AI分析: 从数据库恢复转录数据 awemeId=${awemeId}`)
+              // Need to re-download video (cached on disk)
+              const record = contentMonitorManager.getRecords(targetId, 1000, 0)
+              const found = record.find(r => r.contentId === awemeId)
+              const name = authorName || found?.authorName || 'unknown'
+              const videoPath = await downloadDouyinVideo(awemeId, name, { title })
+              if (videoPath) {
+                stored = { videoPath, transcriptData: data.transcript, audioPath: '' }
+              }
+            }
+          } catch (e) {
+            logger.warn(`从数据库恢复转录数据失败: ${awemeId}`, e)
+          }
+        }
+      }
       if (!stored) return { success: false, error: '请先完成视频转录' }
 
-      const { videoPath, transcriptData, audioPath } = stored
+      const { videoPath, transcriptData } = stored
 
       const chatConfig = aiProviderConfigDao.getConfigByType('chat')
       if (!chatConfig) return { success: false, error: '未找到 AI 配置，请先在 AI 对话设置中配置 API Key' }
       const apiKey = decrypt(chatConfig.apiKeyEncrypted)
+
+      const visionDbConfig = aiProviderConfigDao.getConfigByType('vision')
+      if (!visionDbConfig?.baseUrl || !visionDbConfig?.model) {
+        return { success: false, error: '请先在 AI 模型管理 - 视觉模型中配置 API Key 和模型' }
+      }
+      const visionApiKey = decrypt(visionDbConfig.apiKeyEncrypted)
 
       // Create video task
       const task = videoTaskDao.insertTask({
@@ -343,181 +372,54 @@ export function registerContentMonitorIPC() {
       })
       windowManager.send(IPC_CHANNELS.tasks.videoTask.taskStatus, task)
 
-      try {
-        const visionDbConfig = aiProviderConfigDao.getConfigByType('vision')
-        if (!visionDbConfig?.baseUrl || !visionDbConfig?.model) {
-          throw new Error('请先在 AI 模型管理 - 视觉模型中配置 API Key 和模型')
-        }
-        const visionApiKey = decrypt(visionDbConfig.apiKeyEncrypted)
-
-        // Create analysis service (without whisper config since we already have transcript)
-        const analysisService = new VideoAnalysisService({
-          reviewAi: {
-            apiKey,
-            provider: chatConfig.provider,
-            model: chatConfig.model,
-            customBaseURL: chatConfig.baseUrl || undefined,
-          },
-          whisper: { mode: 'local' }, // Not used, we already have transcript
-          vision: {
-            apiKey: visionApiKey,
-            baseURL: visionDbConfig.baseUrl,
-            model: visionDbConfig.model,
-          },
-        })
-
-        // Build transcript in the format expected by analyzeVideoInternal
-        // We can't call analyzeVideo directly because it does audio extraction + whisper again.
-        // Instead, do frames + vision + AI review here directly.
-        const framesDir = path.join(app.getPath('temp'), 'oba-video-analysis', `${awemeId}_frames`)
-        fs.mkdirSync(framesDir, { recursive: true })
-
-        analysisService.setProgressCallback(progress => {
-          videoTaskDao.updateTaskStatus(task.id, {
-            progress: progress.progress,
-            status: progress.stage === 'done' ? 'done' : progress.stage === 'failed' ? 'failed' : 'processing',
-            errorMessage: progress.stage === 'failed' ? progress.message : undefined,
-          })
-          const updated = videoTaskDao.getTaskById(task.id)
-          if (updated) windowManager.send(IPC_CHANNELS.tasks.videoTask.taskStatus, { ...updated, stage: progress.stage, stageProgress: progress.stageProgress })
-        })
-
-        // Create minimal context
-        const ctx = {
-          id: '',
-          targetId,
-          accountId: null,
-          duration: 0,
-          streamTitle: title || '',
-          liveStatus: 'ended' as const,
-          startTime: Date.now(),
-          endTime: Date.now(),
-          peakViewers: 0,
-          totalNewFollowers: 0,
-          totalIncome: 0,
-          incomeItems: '[]',
-          danmakuCount: 0,
-          giftCount: 0,
-          shareCount: 0,
-          likeCount: 0,
-          commentCount: 0,
-          conversionStats: null,
-        }
-
-        // Extract frames
-        const rawFrames = await ffmpegService.extractFrames(videoPath, framesDir, 3000)
-
-        // Vision analysis
-        const { AIChatService } = await import('#/services/AIChatServices')
-        const aiService = AIChatService.createService(
-          visionApiKey,
-          visionDbConfig.provider,
-          visionDbConfig.baseUrl,
-        )
-
-        // Build segments with frames grouped by time
-        const frameBatchSize = 3
-        const visionResults: Array<{
-          timestampMs: number
-          sceneType: string
-          cameraMovement: string
-          composition: string
-          emotion: string
-          description: string
-          actions: string[]
-          products: string[]
-        }> = []
-
-        const { VisionService } = await import('#/services/VisionService')
-        const visionService = new VisionService({
+      // Create analysis service
+      const analysisService = new VideoAnalysisService({
+        reviewAi: {
+          apiKey,
+          provider: chatConfig.provider,
+          model: chatConfig.model,
+          customBaseURL: chatConfig.baseUrl || undefined,
+        },
+        whisper: { mode: 'local' }, // Not used, we already have transcript
+        vision: {
           apiKey: visionApiKey,
           baseURL: visionDbConfig.baseUrl,
           model: visionDbConfig.model,
-        })
+        },
+      })
 
-        for (let batchStart = 0; batchStart < rawFrames.length; batchStart += frameBatchSize) {
-          const batchEnd = Math.min(batchStart + frameBatchSize, rawFrames.length)
-          const batch = rawFrames.slice(batchStart, batchEnd)
-          const batchResults = await visionService.analyzeFrames(batch)
-          visionResults.push(...batchResults)
-
-          const pct = Math.round((batchEnd / rawFrames.length) * 60)
-          videoTaskDao.updateTaskStatus(task.id, {
-            progress: pct,
-            status: 'processing',
-          })
-          const upd = videoTaskDao.getTaskById(task.id)
-          if (upd) windowManager.send(IPC_CHANNELS.tasks.videoTask.taskStatus, { ...upd, stage: 'analyzing_frames', stageProgress: pct })
-        }
-
-        // Generate viral analysis
-        const viralAnalysis = {
-          hookScore: 7,
-          hookAnalysis: '分析完成',
-          pacingAnalysis: '分析完成',
-          emotionalArc: '分析完成',
-          keyViralFactors: ['视频分析'],
-          targetAudience: '综合',
-          contentFormula: '综合',
-        }
-
-        // Save full analysis to database (overwrite stub from transcribe step)
-        const fullResult = {
-          status: 'analyzed',
-          data: {
-            segments: [{ startTime: 0, endTime: 0, frames: visionResults, transcript: transcriptData.fullText }],
-            transcript: transcriptData,
-            viralAnalysis,
-            duration: 0,
-          },
-        }
-
-        const existingReview = liveReviewDao.getReviewById(awemeId)
-        if (existingReview) {
-          liveReviewDao.updateReview(awemeId, { notes: JSON.stringify(fullResult) })
-        } else {
-          liveReviewDao.insertLiveReview({
-            id: awemeId,
-            historyId: '',
-            targetId,
-            accountId: null,
-            summaryJson: '',
-            overview: '',
-            highlights: '',
-            highlightMoments: '',
-            improvements: '',
-            suggestions: '',
-            metricsTable: '',
-            notes: JSON.stringify(fullResult),
-            tags: null,
-            notifyChannels: null,
-            promptTokens: null,
-            completionTokens: null,
-            totalTokens: null,
-            modelUsed: null,
-          })
-        }
-
+      analysisService.setProgressCallback(progress => {
         videoTaskDao.updateTaskStatus(task.id, {
-          status: 'done',
-          progress: 100,
-          reviewId: awemeId,
-          completedAt: Date.now(),
+          progress: progress.progress,
+          status: progress.stage === 'done' ? 'done' : progress.stage === 'failed' ? 'failed' : 'processing',
+          errorMessage: progress.stage === 'failed' ? progress.message : undefined,
         })
+        const updated = videoTaskDao.getTaskById(task.id)
+        if (updated) windowManager.send(IPC_CHANNELS.tasks.videoTask.taskStatus, { ...updated, stage: progress.stage, stageProgress: progress.stageProgress })
+      })
+
+      // Run full pipeline with existing transcript
+      const result = await analysisService.analyzeWithExistingTranscript(
+        task.id,
+        videoPath,
+        transcriptData,
+        targetId,
+        title,
+      )
+
+      // Clean up stored data regardless of result
+      transcribeStore.delete(awemeId)
+
+      if (result.success) {
         const done = videoTaskDao.getTaskById(task.id)
         if (done) windowManager.send(IPC_CHANNELS.tasks.videoTask.taskStatus, { ...done, stage: 'done' })
-
-        // Clean up stored data
-        transcribeStore.delete(awemeId)
-
         logger.info(`内容监测AI分析完成: ${awemeId}`)
-        return { success: true, reviewId: awemeId }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        videoTaskDao.updateTaskStatus(task.id, { status: 'failed', errorMessage: msg, completedAt: Date.now() })
+        return { success: true, reviewId: result.reviewId }
+      } else {
         const failed = videoTaskDao.getTaskById(task.id)
         if (failed) windowManager.send(IPC_CHANNELS.tasks.videoTask.taskStatus, failed)
-        return { success: false, error: msg }
+        logger.error(`内容监测AI分析失败: ${awemeId}`, result.error)
+        return { success: false, error: result.error }
       }
     },
   )

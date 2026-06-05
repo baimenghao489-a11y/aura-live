@@ -185,7 +185,7 @@ export default function MonitorRoomDetailPage() {
           <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <TrendingUpIcon className="h-3.5 w-3.5 flex-shrink-0" />
             <span>罗盘数据已接入</span>
-            {compassConversion?.payAmt > 0 && (
+            {compassConversion?.payAmt != null && compassConversion.payAmt > 0 && (
               <span className="text-blue-500 font-bold ml-1">¥{compassConversion.payAmt.toFixed(0)}</span>
             )}
           </div>

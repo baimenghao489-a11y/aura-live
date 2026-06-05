@@ -157,6 +157,10 @@ export const IPC_CHANNELS = {
     toggleDevTools: 'chrome:toggleDevTools',
     saveState: 'chrome:saveState',
   },
+  douyinCookie: {
+    get: 'douyinCookie:get',
+    set: 'douyinCookie:set',
+  },
   updater: {
     checkUpdate: 'updater:checkUpdate',
     updateAvailable: 'updater:updateAvailable',

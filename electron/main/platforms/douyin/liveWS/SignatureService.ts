@@ -3,6 +3,7 @@ import { createLogger } from '#/logger'
 import { chromium } from 'playwright-extra'
 import stealth from 'puppeteer-extra-plugin-stealth'
 import { findChromium } from '#/utils/checkChrome'
+import { getBundledChromiumPath } from '#/managers/BrowserSessionManager'
 
 chromium.use(stealth())
 
@@ -17,7 +18,13 @@ async function autoInit(): Promise<void> {
 
   initPromise = (async () => {
     try {
-      const chromePath = await findChromium()
+      let chromePath: string | undefined
+      try {
+        chromePath = await findChromium()
+      } catch {
+        logger.info('签名服务: 未检测到系统 Chrome，尝试内嵌 Chromium')
+        chromePath = getBundledChromiumPath() || undefined
+      }
       logger.debug(`签名服务: 启动浏览器 ${chromePath || '默认路径'}`)
       const browser = await chromium.launch({
         headless: true,

@@ -196,6 +196,19 @@ function insertConversionStats(historyId: string, stats: LiveConversionStats): v
     fanBuyerCount: stats.fanBuyerCount,
     avgOrderPrice: stats.avgOrderPrice,
     orderConversionRate: stats.orderConversionRate,
+    payAmt: stats.payAmt,
+    payCnt: stats.payCnt,
+    payUcnt: stats.payUcnt,
+    gpm: stats.gpm,
+    viewUv: stats.viewUv,
+    onlineUserCnt: stats.onlineUserCnt,
+    viewingRate: stats.viewingRate,
+    interactionRate: stats.interactionRate,
+    perCapitaViewingTime: stats.perCapitaViewingTime,
+    attentionRate: stats.attentionRate,
+    incrFansCnt: stats.incrFansCnt,
+    commentCnt: stats.commentCnt,
+    newPayAmt: stats.newPayAmt,
     createdAt: Date.now(),
   }).run()
 }
@@ -210,6 +223,19 @@ function insertOrUpdateConversionStats(historyId: string, stats: LiveConversionS
       fanBuyerCount: stats.fanBuyerCount,
       avgOrderPrice: stats.avgOrderPrice,
       orderConversionRate: stats.orderConversionRate,
+      payAmt: stats.payAmt,
+      payCnt: stats.payCnt,
+      payUcnt: stats.payUcnt,
+      gpm: stats.gpm,
+      viewUv: stats.viewUv,
+      onlineUserCnt: stats.onlineUserCnt,
+      viewingRate: stats.viewingRate,
+      interactionRate: stats.interactionRate,
+      perCapitaViewingTime: stats.perCapitaViewingTime,
+      attentionRate: stats.attentionRate,
+      incrFansCnt: stats.incrFansCnt,
+      commentCnt: stats.commentCnt,
+      newPayAmt: stats.newPayAmt,
     }).where(eq(conversionStats.historyId, historyId)).run()
   } else {
     insertConversionStats(historyId, stats)
@@ -299,14 +325,27 @@ function rowToRecord(row: MonitorHistoryRow): MonitorHistoryRecord {
     const db = getDb()
     const cs = db.select().from(conversionStats).where(eq(conversionStats.historyId, row.id)).get() as any
     if (cs) {
-      record.conversionStats = {
-        uvValue: cs.uvValue,
-        fanGMVRatio: cs.fanGMVRatio,
-        fanBuyerCount: cs.fanBuyerCount,
-        avgOrderPrice: cs.avgOrderPrice,
-        orderConversionRate: cs.orderConversionRate,
+        record.conversionStats = {
+          uvValue: cs.uvValue ?? 0,
+          fanGMVRatio: cs.fanGMVRatio ?? 0,
+          fanBuyerCount: cs.fanBuyerCount ?? 0,
+          avgOrderPrice: cs.avgOrderPrice ?? 0,
+          orderConversionRate: cs.orderConversionRate ?? 0,
+          payAmt: cs.payAmt ?? 0,
+          payCnt: cs.payCnt ?? 0,
+          payUcnt: cs.payUcnt ?? 0,
+          gpm: cs.gpm ?? 0,
+          viewUv: cs.viewUv ?? 0,
+          onlineUserCnt: cs.onlineUserCnt ?? 0,
+          viewingRate: cs.viewingRate ?? 0,
+          interactionRate: cs.interactionRate ?? 0,
+          perCapitaViewingTime: cs.perCapitaViewingTime ?? 0,
+          attentionRate: cs.attentionRate ?? 0,
+          incrFansCnt: cs.incrFansCnt ?? 0,
+          commentCnt: cs.commentCnt ?? 0,
+          newPayAmt: cs.newPayAmt ?? 0,
+        }
       }
-    }
   }
 
   return record

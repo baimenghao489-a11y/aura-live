@@ -80,7 +80,7 @@ export class FFmpegService {
 
     await this.runFFmpeg([
       '-i', videoPath,
-      '-vf', `fps=${fps}`,
+      '-vf', `fps=${fps},scale=1280:-2`,
       '-q:v', '2',
       patternPath,
     ])

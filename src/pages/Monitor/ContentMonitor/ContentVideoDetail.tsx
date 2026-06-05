@@ -57,30 +57,40 @@ export default function ContentVideoDetail() {
   // AI Analysis
   const [analyzing, setAnalyzing] = useState(false)
   const [analysisData, setAnalysisData] = useState<FullAnalysisResult | null>(null)
-  const [analysisTask, setAnalysisTask] = useState<VideoTaskData | null>(null)
+  const [analysisProgress, setAnalysisProgress] = useState(0)
+  const [analysisStageLabel, setAnalysisStageLabel] = useState('')
+  const analyzingContentIdRef = useRef<string | null>(null)
+
+  // Listen for analysis task progress (taskStatus events match by recordingId)
+  useEffect(() => {
+    const unsub = window.ipcRenderer.on(IPC_CHANNELS.tasks.videoTask.taskStatus, (task: any) => {
+      if (!analyzingContentIdRef.current || task.recordingId !== analyzingContentIdRef.current) return
+      if (task.progress !== undefined) {
+        setAnalysisProgress(task.progress)
+      }
+      if (task.stage) {
+        const stageLabels: Record<string, string> = {
+          extracting: '提取关键帧',
+          analyzing_frames: 'AI 画面分析',
+          generating_review: '生成分析报告',
+        }
+        setAnalysisStageLabel(stageLabels[task.stage] || task.stage)
+      }
+      if (task.status === 'failed') {
+        setAnalyzing(false)
+        setAnalysisProgress(0)
+        setAnalysisStageLabel('')
+        analyzingContentIdRef.current = null
+      }
+    })
+    return () => { unsub?.() }
+  }, [])
 
   // Load record on mount — immediately checks for existing video + data
   useEffect(() => {
     if (!targetId || !recordId) return
     loadRecord()
   }, [targetId, recordId])
-
-  // Listen for analysis task updates
-  useEffect(() => {
-    const unsub = window.ipcRenderer.on(IPC_CHANNELS.tasks.videoTask.taskStatus, (task: any) => {
-      if (!analysisTask || task.id !== analysisTask.id) return
-      setAnalysisTask(task)
-      if (task.status === 'done' && task.reviewId) {
-        loadAnalysisFromReview(task.reviewId)
-        toast.success('AI 分析完成')
-      }
-      if (task.status === 'failed') {
-        setAnalyzing(false)
-        toast.error(`AI 分析失败: ${task.errorMessage || '未知错误'}`)
-      }
-    })
-    return () => { unsub?.() }
-  }, [analysisTask])
 
   // Listen for download progress (throttled to avoid flicker)
   useEffect(() => {
@@ -214,15 +224,22 @@ export default function ContentVideoDetail() {
   async function handleAnalyze() {
     if (!record?.contentId || !targetId || !transcriptSegs.length) return
     setAnalyzing(true)
+    setAnalysisProgress(0)
+    setAnalysisStageLabel('准备中...')
+    analyzingContentIdRef.current = record.contentId
     try {
       const result: any = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.contentMonitor.analyzeVideoContent, {
         awemeId: record.contentId,
         targetId,
         title: record.title,
+        authorName: record.authorName,
       })
       if (result?.success && result.reviewId) {
-        toast.success('AI 分析已启动')
-        setAnalysisTask(prev => prev ? { ...prev, status: 'processing', reviewId: result.reviewId } : null)
+        toast.success('AI 分析完成')
+        setAnalysisProgress(100)
+        setAnalysisStageLabel('分析完成')
+        analyzingContentIdRef.current = null
+        await loadAnalysisFromReview(result.reviewId)
       } else {
         toast.error(result?.error || 'AI 分析失败')
       }
@@ -234,7 +251,7 @@ export default function ContentVideoDetail() {
 
   const hasTranscript = transcriptSegs.length > 0
   const hasAnalysis = !!analysisData
-  const isAnalyzingNow = analyzing || analysisTask?.status === 'processing'
+  const isAnalyzingNow = analyzing
 
   if (loading) {
     return (
@@ -319,7 +336,7 @@ export default function ContentVideoDetail() {
       {/* Main layout: left video + right analysis */}
       <div className="flex-1 flex min-h-0">
         {/* Left: Video */}
-        <div className="w-[55%] min-w-[400px] border-r bg-black flex flex-col">
+        <div className="w-[40%] min-w-[320px] max-w-[480px] border-r bg-black flex flex-col">
           {videoUrl ? (
             <div className="flex-1 relative">
               <VideoPlayer src={videoUrl} format={videoFormat} className="w-full h-full" seekTime={seekTime} />
@@ -388,11 +405,11 @@ export default function ContentVideoDetail() {
               {/* Step 2 indicator */}
               <div className={`flex items-center gap-1.5 ${hasAnalysis ? 'text-green-500' : isAnalyzingNow ? 'text-blue-500' : hasTranscript ? 'text-muted-foreground' : 'text-muted-foreground/40'}`}>
                 <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${hasAnalysis ? 'bg-green-500/20' : isAnalyzingNow ? 'bg-blue-500/20' : 'bg-muted'}`}>2</div>
-                <span>{isAnalyzingNow ? 'AI 分析中...' : hasAnalysis ? '分析完成' : 'AI 分析'}</span>
+                <span>{isAnalyzingNow ? `AI 分析中 ${analysisProgress}%` : hasAnalysis ? '分析完成' : 'AI 分析'}</span>
               </div>
 
-              {isAnalyzingNow && analysisTask?.progress !== undefined && (
-                <Progress value={analysisTask.progress} className="h-1 w-16 ml-2" />
+              {isAnalyzingNow && (
+                <Progress value={analysisProgress} className="h-1 w-16 ml-2" />
               )}
             </div>
           </div>
@@ -435,20 +452,48 @@ export default function ContentVideoDetail() {
                 {/* Timeline */}
                 <TabsContent value="timeline" className="mt-2 h-full data-[state=active]:flex flex-col">
                   <ScrollArea className="flex-1">
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       {analysisData.segments.map((seg, i) => (
-                        <div key={i} className="border-l-2 border-l-primary/30 pl-3 py-2 hover:bg-muted/30 rounded-r transition-colors">
+                        <div key={i} className="border-l-2 border-l-primary/30 pl-3 py-2 hover:bg-muted/30 rounded-r transition-colors cursor-pointer"
+                          onClick={() => setSeekTime(seg.startTime)}
+                          title="点击跳转到此时间点">
+                          {/* Segment time badge */}
                           <Badge variant="secondary" className="text-[10px] font-mono h-5 mb-1">{fmt(seg.startTime)} – {fmt(seg.endTime)}</Badge>
-                          {seg.frames.slice(0, 2).map((frame: any, fi: number) => (
-                            <div key={fi} className="flex flex-wrap gap-1 mt-1">
+
+                          {/* Frame analysis badges */}
+                          {seg.frames.map((frame: any, fi: number) => (
+                            <div key={fi} className="flex flex-wrap items-center gap-1 mt-1 cursor-pointer hover:bg-muted/20 rounded px-1"
+                              onClick={(e) => { e.stopPropagation(); setSeekTime(frame.timestampMs); }}
+                              title={`点击跳转到 ${fmt(frame.timestampMs)}`}>
+                              <span className="text-[9px] text-muted-foreground font-mono w-10 shrink-0">{fmt(frame.timestampMs)}</span>
                               {frame.sceneType && <Badge className="text-[9px] bg-blue-500/10 text-blue-600 border-0 h-4">{frame.sceneType}</Badge>}
+                              {frame.cameraMovement && <Badge className="text-[9px] bg-purple-500/10 text-purple-600 border-0 h-4">{frame.cameraMovement}</Badge>}
+                              {frame.composition && <Badge className="text-[9px] bg-green-500/10 text-green-600 border-0 h-4">{frame.composition}</Badge>}
                               {frame.emotion && <Badge className="text-[9px] bg-yellow-500/10 text-yellow-600 border-0 h-4">{frame.emotion}</Badge>}
+                              {frame.description && <span className="text-[10px] text-muted-foreground ml-1">{frame.description}</span>}
                             </div>
                           ))}
+
+                          {/* Transcript */}
                           {seg.transcript && (
                             <div className="text-[11px] bg-muted/30 rounded p-1.5 text-muted-foreground/80 mt-1">
                               <MicIcon className="h-2.5 w-2.5 inline mr-1" />
                               {seg.transcript}
+                            </div>
+                          )}
+
+                          {/* AI Prompts */}
+                          {(seg as any).aiPrompts?.visual && (
+                            <div className="mt-1.5 text-[10px] space-y-0.5 border-t pt-1">
+                              {(seg as any).aiPrompts.visual && (
+                                <p><span className="font-medium text-blue-500">画面：</span>{(seg as any).aiPrompts.visual}</p>
+                              )}
+                              {(seg as any).aiPrompts.copywriting && (
+                                <p><span className="font-medium text-green-500">文案：</span>{(seg as any).aiPrompts.copywriting}</p>
+                              )}
+                              {(seg as any).aiPrompts.recreation && (
+                                <p><span className="font-medium text-purple-500">复刻：</span>{(seg as any).aiPrompts.recreation}</p>
+                              )}
                             </div>
                           )}
                         </div>
@@ -488,6 +533,24 @@ export default function ContentVideoDetail() {
                             <div className="text-[10px] font-medium text-muted-foreground mb-1">情绪曲线</div>
                             <p className="text-xs">{viral.emotionalArc}</p>
                           </div>
+                          {viral.targetAudience && (
+                            <div className="bg-muted/30 rounded-lg p-3">
+                              <div className="text-[10px] font-medium text-muted-foreground mb-1">目标受众</div>
+                              <p className="text-xs">{viral.targetAudience}</p>
+                            </div>
+                          )}
+                          {viral.contentFormula && (
+                            <div className="bg-muted/30 rounded-lg p-3">
+                              <div className="text-[10px] font-medium text-muted-foreground mb-1">内容公式</div>
+                              <p className="text-xs">{viral.contentFormula}</p>
+                            </div>
+                          )}
+                          {(viral as any).recreationBlueprint && (
+                            <div className="bg-muted/30 rounded-lg p-3">
+                              <div className="text-[10px] font-medium text-muted-foreground mb-1">复刻指南</div>
+                              <p className="text-xs whitespace-pre-wrap">{(viral as any).recreationBlueprint}</p>
+                            </div>
+                          )}
                         </div>
                       </div>
                     </ScrollArea>
@@ -532,11 +595,9 @@ export default function ContentVideoDetail() {
                     <>
                       <div className="flex items-center gap-2 text-xs text-blue-500">
                         <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
-                        AI 分析中...
+                        {analysisStageLabel || 'AI 分析中...'} {analysisProgress}%
                       </div>
-                      {analysisTask?.progress !== undefined && (
-                        <Progress value={analysisTask.progress} className="h-1.5 w-24" />
-                      )}
+                      <Progress value={analysisProgress} className="h-1.5 w-24" />
                     </>
                   ) : (
                     <>

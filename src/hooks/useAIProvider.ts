@@ -37,7 +37,7 @@ interface AIProviderStore {
 const createDefaultConfig = (): ProviderConfig => {
   const modelPreferences = Object.keys(providers).reduce(
     (acc, provider) => {
-      acc[provider] = providers[provider].models[0] || ''
+      acc[provider] = (providers as Record<string, any>)[provider].models[0] || ''
       return acc
     },
     {} as Record<string, string>,

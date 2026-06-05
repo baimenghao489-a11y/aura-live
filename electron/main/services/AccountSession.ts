@@ -3,6 +3,7 @@ import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { TaskNotSupportedError } from '#/errors/AppError'
 import { emitter } from '#/event/eventBus'
 import { createLogger } from '#/logger'
+import { douyinCookieManager } from '#/monitor/DouyinCookieManager'
 import {
   type BrowserSession,
   browserManager,
@@ -58,6 +59,11 @@ export class AccountSession {
     // 登录成功之后马上先保存一次登录状态，确保后续发生意外后不用重新登录
     windowManager.send(IPC_CHANNELS.chrome.saveState, this.account.id, state)
 
+    // 自动从浏览器提取抖音 Cookie，用于 API 监控/WS 连接
+    this.syncDouyinCookieFromBrowser().catch(err => {
+      this.logger.warn('自动提取抖音 Cookie 失败:', err)
+    })
+
     // 此时可以确保正在中控台页面，获取用户名
     // 获取用户名不应该和连接中控台的行为冲突
     this.platform
@@ -84,6 +90,46 @@ export class AccountSession {
       emitter.emit('page-closed', { accountId: this.account.id })
     })
     this.logger.success('成功与中控台建立连接')
+  }
+
+  /** 从当前浏览器上下文提取抖音 Cookie 并保存到 DouyinCookieManager */
+  private async syncDouyinCookieFromBrowser(): Promise<void> {
+    const context = this.browserSession?.context
+    if (!context) return
+
+    try {
+      // 尝试打开 live.douyin.com，触发 douyin.com 域名的 Cookie 设置（如 SSO）
+      // 如果连接的是抖店/百应，SSO 可能已登录，访问后会自动种上 sessionid
+      const page = await context.newPage()
+      await page.goto('https://live.douyin.com/', {
+        waitUntil: 'domcontentloaded',
+        timeout: 15000,
+      })
+      // 等待一下让可能的 SSO 重定向完成
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      await page.close()
+    } catch {
+      // 访问失败不影响后续，直接用已有的 cookies
+    }
+
+    // 获取所有 cookie，只保留 douyin.com 域名下的
+    const allCookies = await context.cookies()
+    const douyinCookies = allCookies.filter(c =>
+      c.domain.includes('douyin.com') || c.domain.includes('amemv.com'),
+    )
+
+    if (douyinCookies.length === 0) {
+      this.logger.info('浏览器中未找到抖音 Cookie，API 监控将以匿名模式运行')
+      return
+    }
+
+    // 格式化 Cookie 字符串
+    const cookieStr = douyinCookies
+      .map(c => `${c.name}=${c.value}`)
+      .join('; ')
+
+    douyinCookieManager.setCookie(cookieStr)
+    this.logger.info(`已从浏览器自动提取抖音 Cookie (${cookieStr.length} 字符, ${douyinCookies.length} 个条目)`)
   }
 
   disconnect() {

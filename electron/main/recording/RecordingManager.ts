@@ -10,9 +10,8 @@ import { RecordingSession } from './RecordingSession'
 
 const logger = createLogger('RecordingManager')
 
-const DEFAULT_OUTPUT_DIR = path.join(process.cwd(), 'Videos')
 const DEFAULT_CONFIG: RecordingConfig = {
-  outputDir: DEFAULT_OUTPUT_DIR,
+  outputDir: '',
   autoRecord: false,
   segmentDuration: 3600,
   maxRetentionDays: 30,
@@ -26,10 +25,29 @@ export class RecordingManager {
   private config: RecordingConfig = { ...DEFAULT_CONFIG }
   private broadcastInterval: ReturnType<typeof setInterval> | null = null
   private dbReady = false
+  private dataDir = ''
+  private initialized = false
 
-  constructor() {
+  /**
+   * 初始化录制管理器，设置数据存储路径。
+   * 需在 app ready 后调用，传入 app.getPath('userData').
+   */
+  init(userDataPath: string): void {
+    this.dataDir = path.join(userDataPath, 'recording')
+    fs.mkdirSync(this.dataDir, { recursive: true })
+
+    // 默认录制输出目录：userData/Videos
+    const defaultOutputDir = path.join(userDataPath, 'Videos')
+    fs.mkdirSync(defaultOutputDir, { recursive: true })
+
+    this.config = {
+      ...DEFAULT_CONFIG,
+      outputDir: defaultOutputDir,
+    }
+
     this.loadPersistedData()
     this.loadConfig()
+    this.initialized = true
   }
 
   /** Call this after initDatabase() to sync in-memory files to DB */
@@ -47,12 +65,14 @@ export class RecordingManager {
   }
 
   private loadPersistedData(): void {
+    if (!this.dataDir) return
+
     // DB may not be available yet — only load from JSON/disk at startup
     // DB data will be loaded later when recordingDao is imported
 
     // 1. Try loading from JSON fallback
     try {
-      const dataFilePath = path.join(process.cwd(), 'recording-data.json')
+      const dataFilePath = path.join(this.dataDir, 'recording-data.json')
       if (fs.existsSync(dataFilePath)) {
         const raw = JSON.parse(fs.readFileSync(dataFilePath, 'utf-8'))
         if (Array.isArray(raw.files)) {
@@ -101,8 +121,8 @@ export class RecordingManager {
    * but are not registered in this.files. Import them automatically.
    */
   scanOutputDirectory(): number {
-    const outputDir = this.config.outputDir || DEFAULT_OUTPUT_DIR
-    if (!fs.existsSync(outputDir)) {
+    const outputDir = this.config.outputDir
+    if (!outputDir || !fs.existsSync(outputDir)) {
       logger.info(`输出目录不存在，跳过扫描: ${outputDir}`)
       return 0
     }
@@ -207,8 +227,9 @@ export class RecordingManager {
   }
 
   private saveToJsonFile(): void {
+    if (!this.dataDir) return
     try {
-      const dataFilePath = path.join(process.cwd(), 'recording-data.json')
+      const dataFilePath = path.join(this.dataDir, 'recording-data.json')
       fs.writeFileSync(dataFilePath, JSON.stringify({ files: this.files }, null, 2))
     } catch (err) {
       logger.warn('保存录制数据到 JSON 文件失败', err)
@@ -253,11 +274,12 @@ export class RecordingManager {
   }
 
   private loadConfig(): void {
+    if (!this.dataDir) return
     try {
-      const configPath = path.join(process.cwd(), 'recording-config.json')
+      const configPath = path.join(this.dataDir, 'recording-config.json')
       if (fs.existsSync(configPath)) {
         const data = JSON.parse(fs.readFileSync(configPath, 'utf-8'))
-        this.config = { ...DEFAULT_CONFIG, ...data }
+        this.config = { ...this.config, ...data }
       }
     } catch (err) {
       logger.warn('加载录制配置失败，使用默认配置', err)
@@ -265,8 +287,9 @@ export class RecordingManager {
   }
 
   private saveConfig(): void {
+    if (!this.dataDir) return
     try {
-      const configPath = path.join(process.cwd(), 'recording-config.json')
+      const configPath = path.join(this.dataDir, 'recording-config.json')
       fs.writeFileSync(configPath, JSON.stringify(this.config, null, 2))
     } catch (err) {
       logger.error('保存录制配置失败', err)

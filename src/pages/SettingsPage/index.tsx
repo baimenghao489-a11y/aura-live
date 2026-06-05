@@ -3,6 +3,7 @@ import { useLocation } from 'react-router'
 import { Title } from '@/components/common/Title'
 import { AccountSetting } from '@/pages/SettingsPage/components/AccountSetting'
 import { BrowserSetting } from '@/pages/SettingsPage/components/BrowserSetting'
+import { DouyinCookieSetting } from '@/pages/SettingsPage/components/DouyinCookieSetting'
 import { DevSetting } from '@/pages/SettingsPage/components/DevSetting'
 import { OtherSetting } from '@/pages/SettingsPage/components/OtherSetting'
 import { UpdateSetting } from '@/pages/SettingsPage/components/UpdateSetting'
@@ -28,6 +29,7 @@ export default function Settings() {
 
       <div className="space-y-8">
         <BrowserSetting />
+        <DouyinCookieSetting />
         <div id="model">
           <ModelSetting />
         </div>

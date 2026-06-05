@@ -54,3 +54,6 @@ recording-data.json
 monitor-history.json
 douyin-cookie.json
 scripts/test-output/
+
+# Bundled resources (large binaries, installed by setup script)
+resources/playwright/
