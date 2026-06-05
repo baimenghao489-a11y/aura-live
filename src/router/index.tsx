@@ -1,4 +1,4 @@
-import { createHashRouter } from 'react-router'
+import { createHashRouter, Navigate } from 'react-router'
 import AIChat from '@/pages/AIChat'
 import AutoMessage from '@/pages/AutoMessage'
 import AutoPopUp from '@/pages/AutoPopUp'
@@ -24,8 +24,8 @@ import RecordingFilesPage from '@/pages/Record/RecordingFiles'
 import RecordingSettingsPage from '@/pages/Record/RecordingSettings'
 import ClipLibrary from '@/pages/Clips'
 import RedPacket from '@/pages/RedPacket'
-import BusinessDataPage from '@/pages/BusinessData'
 import Settings from '@/pages/SettingsPage'
+import ModelSettingsPage from '@/pages/ModelSettings'
 import App from '../App'
 
 export const router = createHashRouter([
@@ -40,8 +40,8 @@ export const router = createHashRouter([
       { path: '/auto-reply', element: <AutoReply /> },
       { path: '/auto-reply/settings', element: <AutoReplySettings /> },
       { path: '/red-packet', element: <RedPacket /> },
-      { path: '/business-data', element: <BusinessDataPage /> },
       { path: '/ai-chat', element: <AIChat /> },
+      { path: '/business-data', element: <Navigate to="/" replace /> },
 
       // 直播监控
       { path: '/monitor', element: <MonitorPage /> },
@@ -68,6 +68,7 @@ export const router = createHashRouter([
 
       // 系统设置
       { path: '/settings', element: <Settings /> },
+      { path: '/settings/models', element: <ModelSettingsPage /> },
       { path: '/settings/notify', element: <NotifySettingsPage /> },
     ],
   },

@@ -1,4 +1,6 @@
 import cloneDeep from 'lodash-es/cloneDeep'
+import { useEffect } from 'react'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { providers } from 'shared/providers'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
@@ -32,6 +34,7 @@ interface AIProviderStore {
   setCustomBaseURL: (type: AIConfigType, url: string) => void
   setConfig: (type: AIConfigType, config: Partial<ProviderConfig>) => void
   setApiKey: (type: AIConfigType, provider: AIProvider, key: string) => void
+  syncFromDB: (type: AIConfigType, data: { provider: string; model: string; apiKeyEncrypted: string; baseUrl: string | null }) => void
 }
 
 const createDefaultConfig = (): ProviderConfig => {
@@ -99,6 +102,16 @@ export const useAIProviderStore = create<AIProviderStore>()(
             state[type].apiKeys[provider] = key
           })
         },
+        syncFromDB: (type, data) => {
+          set(state => {
+            state[type].config.provider = data.provider
+            state[type].config.model = data.model
+            state[type].config.modelPreferences[data.provider] = data.model
+            if (data.baseUrl) {
+              state[type].customBaseURL = data.baseUrl
+            }
+          })
+        },
       }
     }),
     {
@@ -109,7 +122,6 @@ export const useAIProviderStore = create<AIProviderStore>()(
       }),
       version: 1,
       migrate: (persistedState: unknown, version: number) => {
-        // 从原先 useAIChat 旧版本迁移
         if (version === 0) {
           const oldState = (persistedState as AIConfig) || createDefaultAIConfig()
           const migratedState = {
@@ -118,8 +130,7 @@ export const useAIProviderStore = create<AIProviderStore>()(
           }
           return migratedState
         }
-        
-        // 确保数据结构完整
+
         const state = persistedState as any
         if (state.chat && !state.chat.apiKeys) {
           state.chat.apiKeys = createDefaultApiKeys()
@@ -127,7 +138,7 @@ export const useAIProviderStore = create<AIProviderStore>()(
         if (state.autoReply && !state.autoReply.apiKeys) {
           state.autoReply.apiKeys = createDefaultApiKeys()
         }
-        
+
         return persistedState
       },
     },
@@ -148,6 +159,16 @@ export function useAIProvider(type: AIConfigType) {
       store.setCustomBaseURL(type, url)
     },
   }
+
+  // 从 DB 加载配置，使 AI 助手/自动回复的配置与模型配置页面统一
+  useEffect(() => {
+    window.ipcRenderer.invoke(IPC_CHANNELS.aiProvider.getConfigByType, type).then((dbConfig: any) => {
+      if (dbConfig?.provider) {
+        store.syncFromDB(type, dbConfig)
+      }
+    })
+  }, [type])
+
   return {
     ...props,
     ...actions,

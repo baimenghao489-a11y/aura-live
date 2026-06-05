@@ -278,8 +278,19 @@ export function APIKeyDialog({ type = 'chat' }: APIKeyDialogProps) {
       setApiKey(key as AIProvider, tempKeys[key as AIProvider] || '')
     }
 
+    // 同步保存到 DB（与模型配置页面统一数据源）
+    window.ipcRenderer.invoke(IPC_CHANNELS.aiProvider.upsertConfig, {
+      type,
+      provider: tempConfig.provider,
+      model: tempConfig.model,
+      apiKey: tempKeys[tempConfig.provider] || '',
+      baseUrl: tempConfig.provider === 'custom' ? tempCustomBaseURL : null,
+      systemPrompt: null,
+      isDefault: true,
+    }).catch(() => {})
+
     setOpen(false)
-  }, [tempConfig, tempCustomBaseURL, tempKeys, setConfig, setCustomBaseURL, setApiKey, providers])
+  }, [tempConfig, tempCustomBaseURL, tempKeys, setConfig, setCustomBaseURL, setApiKey, providers, type])
 
   const handleProviderChange = useCallback((value: string) => {
     const provider = value as AIProvider

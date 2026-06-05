@@ -189,6 +189,9 @@ export const IPC_CHANNELS = {
     saveFileDialog: 'app:saveFileDialog',
     saveMonitorConfig: 'app:saveMonitorConfig',
     loadMonitorConfig: 'app:loadMonitorConfig',
+    getProvidersContent: 'app:getProvidersContent',
+    saveProvidersContent: 'app:saveProvidersContent',
+    refreshProvidersFromCDN: 'app:refreshProvidersFromCDN',
   },
   aiProvider: {
     getAllConfigs: 'aiProvider:getAllConfigs',

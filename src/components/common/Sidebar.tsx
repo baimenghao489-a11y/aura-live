@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router'
-import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon, RssIcon, TrendingUpIcon, FilmIcon } from 'lucide-react'
+import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon, RssIcon, FilmIcon } from 'lucide-react'
 import { abilities, autoReplyPlatforms } from '@/abilities'
 import { useCurrentAutoMessage } from '@/hooks/useAutoMessage'
 import { useCurrentAutoPopUp } from '@/hooks/useAutoPopUp'
@@ -47,7 +47,6 @@ export default function Sidebar() {
         { path: '/auto-popup', name: '自动弹窗', isRunning: isAutoPopupRunning, icon: <CarbonBlockStorage className="w-5 h-5" /> },
         { path: '/auto-reply', name: '自动回复', isRunning: isAutoReplyRunning, icon: <CarbonIbmEventAutomation className="w-5 h-5" />, platform: autoReplyPlatforms },
         { path: '/red-packet', name: '一键发红包', icon: <CarbonGift className="w-5 h-5" />, platform: ['douyin', 'buyin'] },
-        { path: '/business-data', name: '经营数据', icon: <TrendingUpIcon className="w-5 h-5" />, platform: ['douyin', 'buyin'] },
         { path: '/ai-chat', name: 'AI 助手', icon: <CarbonIbmWatsonTextToSpeech className="w-5 h-5" /> },
       ],
     },
@@ -72,7 +71,7 @@ export default function Sidebar() {
       name: '系统设置',
       items: [
         { path: '/settings', name: '应用设置', icon: <CarbonSettings className="w-5 h-5" /> },
-        { path: '/settings#model', name: '模型配置', icon: <CarbonIbmWatsonTextToSpeech className="w-5 h-5" /> },
+        { path: '/settings/models', name: '模型配置', icon: <CarbonIbmWatsonTextToSpeech className="w-5 h-5" /> },
         { path: '/settings/notify', name: '通知渠道', icon: <BellIcon className="w-5 h-5" /> },
       ],
     },

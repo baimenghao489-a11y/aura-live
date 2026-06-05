@@ -89,8 +89,8 @@ export default function AddMonitorPage() {
           <InfoIcon className="h-4 w-4" />
           <span>需要查看实时订单、GMV 等经营数据？</span>
         </div>
-        <Button variant="link" size="sm" onClick={() => navigate('/business-data')} className="gap-1">
-          前往经营数据
+        <Button variant="link" size="sm" onClick={() => navigate('/')} className="gap-1">
+          前往直播控制台
           <ArrowLeftIcon className="h-3 w-3 rotate-180" />
         </Button>
       </div>
@@ -199,14 +199,14 @@ export default function AddMonitorPage() {
                       订单、GMV、UV价值、流量来源占比（推荐/广场/搜索/短视频）
                     </p>
                     <p className="text-xs text-amber-600 mt-0.5">
-                      ※ 需连接抖店/百应中控台，然后前往
+                      ※ 需连接抖店/百应中控台，然后在
                       <button
-                        onClick={() => navigate('/business-data')}
+                        onClick={() => navigate('/')}
                         className="text-primary hover:underline font-medium mx-0.5"
                       >
-                        经营数据
+                        直播控制台
                       </button>
-                      页面开启数据采集
+                      中开启数据采集
                     </p>
                   </div>
                 </div>

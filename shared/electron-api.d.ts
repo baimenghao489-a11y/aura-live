@@ -242,6 +242,9 @@ export interface IpcChannels {
   [IPC_CHANNELS.app.saveFileDialog]: (options: { defaultName: string; content: string }) => Promise<{ success: boolean; filePath?: string }>
   [IPC_CHANNELS.app.saveMonitorConfig]: (config: MonitorConfig) => Promise<void>
   [IPC_CHANNELS.app.loadMonitorConfig]: () => Promise<MonitorConfig | null>
+  [IPC_CHANNELS.app.getProvidersContent]: () => Promise<string>
+  [IPC_CHANNELS.app.saveProvidersContent]: (content: string) => Promise<{ success: boolean }>
+  [IPC_CHANNELS.app.refreshProvidersFromCDN]: () => Promise<{ success: boolean }>
 
   [IPC_CHANNELS.account.switch]: (params: { account: Account }) => void
   [IPC_CHANNELS.account.getAllAccounts]: () => { id: string; platform: string; accountName: string; avatarUrl: string | null; status: string; tags: string[] | null; contentStyle: string | null; createdAt: number; updatedAt: number }[]

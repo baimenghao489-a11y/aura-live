@@ -14,10 +14,8 @@
     "apiUrl": "https://openrouter.ai/keys",
     "models": [
       "deepseek/deepseek-v4-pro",
-      "deepseek/deepseek-v4-flash:free",
       "deepseek/deepseek-v4-flash",
       "nex-agi/deepseek-v3.1-nex-n1",
-      "deepseek/deepseek-v3.2-speciale",
       "deepseek/deepseek-v3.2",
       "deepseek/deepseek-v3.2-exp",
       "deepseek/deepseek-v3.1-terminus",
@@ -35,6 +33,7 @@
     "baseURL": "https://api.siliconflow.cn/v1",
     "apiUrl": "https://cloud.siliconflow.cn/account/ak",
     "models": [
+      "deepseek-ai/DeepSeek-V4-Pro",
       "deepseek-ai/DeepSeek-V4-Flash",
       "deepseek-ai/DeepSeek-V3.2",
       "Pro/deepseek-ai/DeepSeek-V3.2",

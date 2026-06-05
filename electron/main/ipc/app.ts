@@ -55,6 +55,20 @@ function setupIpcHandlers() {
     return providerService.providers
   })
 
+  typedIpcMainHandle(IPC_CHANNELS.app.getProvidersContent, async () => {
+    return providerService.getContent()
+  })
+
+  typedIpcMainHandle(IPC_CHANNELS.app.saveProvidersContent, async (_event, content: string) => {
+    await providerService.saveContent(content)
+    return { success: true }
+  })
+
+  typedIpcMainHandle(IPC_CHANNELS.app.refreshProvidersFromCDN, async () => {
+    await providerService.refreshFromCDN()
+    return { success: true }
+  })
+
   typedIpcMainHandle(IPC_CHANNELS.account.switch, (_, { account }) => {
     accountManager.setAccountName(account.id, account.name)
   })

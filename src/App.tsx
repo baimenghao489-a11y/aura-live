@@ -120,9 +120,7 @@ function App() {
             </div>
 
             {/* 下半部分：日志显示器 */}
-            <div className="h-[180px] bg-white border-t shadow-inner">
-              <LogDisplayer />
-            </div>
+            <LogDisplayer />
           </div>
           <UpdateDialog />
         </ContextMenuTrigger>

@@ -135,7 +135,7 @@ export default function MonitorPage() {
             <HistoryIcon className="mr-1.5 h-4 w-4" />
             监控历史
           </Button>
-          <Button variant="outline" size="sm" onClick={() => navigate('/business-data')}>
+          <Button variant="outline" size="sm" onClick={() => navigate('/')}>
             <TrendingUpIcon className="mr-1.5 h-4 w-4" />
             经营数据
           </Button>
@@ -207,7 +207,7 @@ export default function MonitorPage() {
                 <PlusIcon className="mr-1.5 h-4 w-4" />
                 添加第一个监控
               </Button>
-              <Button variant="outline" onClick={() => navigate('/business-data')}>
+              <Button variant="outline" onClick={() => navigate('/')}>
                 <TrendingUpIcon className="mr-1.5 h-4 w-4" />
                 经营数据采集
               </Button>
