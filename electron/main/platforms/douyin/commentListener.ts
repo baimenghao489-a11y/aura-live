@@ -957,9 +957,10 @@ export class CompassListener implements ICommentListener {
       const trafficStats = this.getCollectedTraffic()
       const conversionStats = this.getCollectedConversion()
       const paidTrafficStats = this.getCollectedPaidTraffic()
+      const tradeStats = this.getCollectedOrders()
       this.emitSnapshot()
       if (!trafficStats && !conversionStats && !paidTrafficStats) return
-      const data = { trafficStats: trafficStats ?? undefined, conversionStats: conversionStats ?? undefined, paidTrafficStats: paidTrafficStats ?? undefined }
+      const data = { trafficStats: trafficStats ?? undefined, conversionStats: conversionStats ?? undefined, paidTrafficStats: paidTrafficStats ?? undefined, tradeStats: tradeStats ?? undefined }
       if (this.onRealtimeData) {
         this.onRealtimeData(data)
       }

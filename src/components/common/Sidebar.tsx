@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router'
-import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon, RssIcon, FilmIcon } from 'lucide-react'
+import { EyeIcon, FolderOpenIcon, HistoryIcon, VideoIcon, BarChart3Icon, BellIcon, RssIcon, FilmIcon, ChevronLeftIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from 'lucide-react'
 import { abilities, autoReplyPlatforms } from '@/abilities'
 import { useCurrentAutoMessage } from '@/hooks/useAutoMessage'
 import { useCurrentAutoPopUp } from '@/hooks/useAutoPopUp'
@@ -31,6 +32,7 @@ interface SidebarCategory {
 }
 
 export default function Sidebar() {
+  const [collapsed, setCollapsed] = useState(false)
   const isAutoMessageRunning = useCurrentAutoMessage(context => context.isRunning)
   const isAutoPopupRunning = useCurrentAutoPopUp(context => context.isRunning)
   const { isRunning: isAutoReplyRunning } = useAutoReply()
@@ -78,51 +80,64 @@ export default function Sidebar() {
   ]
 
   return (
-    <aside className="w-64 min-w-[256px] bg-background border-r overflow-y-auto">
-      <div className="p-6">
-        <h2 className="text-lg font-semibold mb-4">功能列表</h2>
-        <nav className="space-y-6">
-          {categories.map(category => {
-            const filteredItems = category.items.filter(tab => {
-              if (tab.platform) {
-                return tab.platform.includes(platform)
-              }
-              return true
-            })
-            if (filteredItems.length === 0) return null
-
-            return (
-              <div key={category.name}>
-                <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                  {category.name}
-                </h3>
-                <div className="space-y-1">
-                  {filteredItems.map(tab => (
-                    <NavLink
-                      key={tab.path}
-                      to={tab.path}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all relative',
-                          isActive
-                            ? 'bg-primary/10 text-primary shadow-xs'
-                            : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                        )
-                      }
-                    >
-                      {tab.icon}
-                      <span>{tab.name}</span>
-                      {tab.isRunning && (
-                        <span className="absolute right-3 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      )}
-                    </NavLink>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
-        </nav>
+    <aside className={`bg-background border-r overflow-y-auto transition-all duration-200 ${collapsed ? 'w-12 min-w-[48px]' : 'w-64 min-w-[256px]'}`}>
+      {/* 折叠切换按钮 */}
+      <div className={`flex items-center ${collapsed ? 'justify-center p-2' : 'justify-between p-4'}`}>
+        {!collapsed && <h2 className="text-lg font-semibold">功能列表</h2>}
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className="rounded-lg hover:bg-muted p-1.5 text-muted-foreground hover:text-foreground transition-colors"
+          title={collapsed ? '展开功能列表' : '收起功能列表'}
+        >
+          {collapsed ? <PanelLeftOpenIcon className="w-4 h-4" /> : <PanelLeftCloseIcon className="w-4 h-4" />}
+        </button>
       </div>
+
+      {!collapsed && (
+        <div className="px-4 pb-4">
+          <nav className="space-y-6">
+            {categories.map(category => {
+              const filteredItems = category.items.filter(tab => {
+                if (tab.platform) {
+                  return tab.platform.includes(platform)
+                }
+                return true
+              })
+              if (filteredItems.length === 0) return null
+
+              return (
+                <div key={category.name}>
+                  <h3 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                    {category.name}
+                  </h3>
+                  <div className="space-y-1">
+                    {filteredItems.map(tab => (
+                      <NavLink
+                        key={tab.path}
+                        to={tab.path}
+                        className={({ isActive }) =>
+                          cn(
+                            'flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-all relative',
+                            isActive
+                              ? 'bg-primary/10 text-primary shadow-xs'
+                              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                          )
+                        }
+                      >
+                        {tab.icon}
+                        <span>{tab.name}</span>
+                        {tab.isRunning && (
+                          <span className="absolute right-3 w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                        )}
+                      </NavLink>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </nav>
+        </div>
+      )}
     </aside>
   )
 }

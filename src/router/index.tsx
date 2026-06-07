@@ -15,6 +15,7 @@ import NotifySettingsPage from '@/pages/NotifySettings'
 import MonitorDataPage from '@/pages/Monitor/MonitorData'
 import MonitorRoomDetailPage from '@/pages/Monitor/MonitorRoomDetail'
 import MonitorDashboardPage from '@/pages/Monitor/MonitorDashboard'
+import BigScreenPage from '@/pages/Monitor/BigScreen'
 import ContentMonitorPage from '@/pages/Monitor/ContentMonitor'
 import AnchorDetail from '@/pages/Monitor/ContentMonitor/AnchorDetail'
 import ContentVideoDetail from '@/pages/Monitor/ContentMonitor/ContentVideoDetail'
@@ -53,6 +54,7 @@ export const router = createHashRouter([
       { path: '/monitor/data', element: <MonitorDataPage /> },
       { path: '/monitor/data/:targetId', element: <MonitorRoomDetailPage /> },
       { path: '/monitor/dashboard', element: <MonitorDashboardPage /> },
+      { path: '/monitor/big-screen/:targetId', element: <BigScreenPage /> },
       { path: '/monitor/content', element: <ContentMonitorPage /> },
       { path: '/monitor/content/:id', element: <AnchorDetail /> },
       { path: '/monitor/content/:id/detail/:recordId', element: <ContentVideoDetail /> },

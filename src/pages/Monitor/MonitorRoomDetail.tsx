@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ExternalLinkIcon, EyeIcon, HeartIcon, UsersIcon, ClockIcon, StarIcon, HistoryIcon, PlayIcon, ChevronDownIcon, TrendingUpIcon } from 'lucide-react'
+import { ArrowLeftIcon, ExternalLinkIcon, EyeIcon, HeartIcon, UsersIcon, ClockIcon, StarIcon, HistoryIcon, PlayIcon, ChevronDownIcon, TrendingUpIcon, MonitorIcon } from 'lucide-react'
 import React, { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Title } from '@/components/common/Title'
@@ -228,6 +228,13 @@ export default function MonitorRoomDetailPage() {
           >
             <HistoryIcon className="mr-1.5 h-4 w-4" />
             历史记录
+          </Button>
+          <Button
+            variant="outline" size="sm"
+            onClick={() => navigate(`/monitor/big-screen/${targetId}`)}
+          >
+            <MonitorIcon className="mr-1.5 h-4 w-4" />
+            大屏模式
           </Button>
           {target?.url && (
             <Button variant="ghost" size="sm" asChild>
