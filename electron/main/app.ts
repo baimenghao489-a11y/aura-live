@@ -6,6 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { emitter } from './event/eventBus'
 import { updateManager } from './managers/UpdateManager'
+import { videoServer } from './services/VideoServer'
 import { providerService } from './services/ProviderService'
 import windowManager from './windowManager'
 import './ipc'
@@ -14,7 +15,9 @@ import { accountManager } from './managers/AccountManager'
 import { initDatabase, migrateFromJSON } from './database'
 import { monitorManager } from './monitor/MonitorManager'
 import { contentMonitorManager } from './monitor/ContentMonitorManager'
-import { fetchDouyinUserPosts } from './monitor/DouyinContentFetcher'
+import { recordingManager } from './recording/RecordingManager'
+import { fetchDouyinUserPosts, setContentDownloadPath } from './monitor/DouyinContentFetcher'
+import { douyinCookieManager } from './monitor/DouyinCookieManager'
 import { testAllChannels } from './notifier/NotifierManager'
 import { recoverStaleTasks } from './ipc/videoTask'
 
@@ -82,7 +85,7 @@ app.commandLine.appendSwitch('remote-debugging-port', '9222')
 if (os.release().startsWith('6.1')) app.disableHardwareAcceleration()
 
 // Set application name for Windows 10+ notifications
-if (process.platform === 'win32') app.setAppUserModelId(app.getName())
+if (process.platform === 'win32') app.setAppUserModelId('com.auralive.app')
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -95,7 +98,7 @@ const indexHtml = path.join(RENDERER_DIST, 'index.html')
 
 async function createWindow() {
   win = new BrowserWindow({
-    title: `OBA 直播工具 - v${app.getVersion()}`,
+    title: `灵犀 v${app.getVersion()}`,
     width: 1280,
     height: 800,
     autoHideMenuBar: app.isPackaged,
@@ -142,12 +145,22 @@ async function createWindow() {
 app
   .whenReady()
   .then(logStartupInfo)
+  .then(() => videoServer.start())
   .then(() => {
     const userDataPath = app.getPath('userData')
+
+    // 数据库 — 始终放在 userData 目录
     initDatabase(userDataPath)
     migrateFromJSON(userDataPath)
     recoverStaleTasks()
+
+    // 各管理器初始化 — 传入 userDataPath 确保数据存到正确位置
     monitorManager.initialize()
+    recordingManager.init(userDataPath)
+    recordingManager.loadFromDatabase()
+    recordingManager.onDatabaseReady()
+    douyinCookieManager.init(userDataPath)
+    setContentDownloadPath(userDataPath)
     contentMonitorManager.registerPlatform('douyin', fetchDouyinUserPosts)
     contentMonitorManager.initialize()
   })

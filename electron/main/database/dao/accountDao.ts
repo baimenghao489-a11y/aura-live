@@ -10,6 +10,8 @@ export interface AccountRow {
   avatarUrl: string | null
   cookieEncrypted: string | null
   status: string
+  tags: string | null
+  contentStyle: string | null
   createdAt: number
   updatedAt: number
 }
@@ -21,6 +23,8 @@ export interface AccountData {
   avatarUrl: string | null
   cookie: string | null
   status: 'active' | 'inactive'
+  tags: string[] | null
+  contentStyle: string | null
   createdAt: number
   updatedAt: number
 }
@@ -33,6 +37,8 @@ function rowToData(row: AccountRow): AccountData {
     avatarUrl: row.avatarUrl,
     cookie: row.cookieEncrypted ? decrypt(row.cookieEncrypted) : null,
     status: row.status as 'active' | 'inactive',
+    tags: row.tags ? JSON.parse(row.tags) : null,
+    contentStyle: row.contentStyle,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -80,6 +86,8 @@ export function updateAccount(id: string, updates: Partial<AccountData>): boolea
   if (updates.avatarUrl !== undefined) data.avatar_url = updates.avatarUrl
   if (updates.cookie !== undefined) data.cookie_encrypted = updates.cookie ? encrypt(updates.cookie) : null
   if (updates.status !== undefined) data.status = updates.status
+  if (updates.tags !== undefined) data.tags = JSON.stringify(updates.tags)
+  if (updates.contentStyle !== undefined) data.content_style = updates.contentStyle
   const result = db.update(accounts).set(data).where(eq(accounts.id, id)).run()
   return result.changes > 0
 }

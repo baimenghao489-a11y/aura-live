@@ -292,6 +292,153 @@ export class VideoAnalysisService {
     }
   }
 
+  /**
+   * Analyze a video using an existing transcript (skip download/extract/transcribe steps).
+   * Used by the two-step flow: transcribe first, then analyze.
+   */
+  async analyzeWithExistingTranscript(
+    taskId: string,
+    videoPath: string,
+    transcriptData: { segments: TranscriptSegment[]; fullText: string },
+    targetId: string,
+    title?: string,
+  ): Promise<{ success: boolean; reviewId?: string; error?: string }> {
+    this.currentTaskId = taskId
+    const task = videoTaskDao.getTaskById(taskId)
+    if (!task) return { success: false, error: `任务不存在: ${taskId}` }
+
+    videoTaskDao.updateTaskStatus(taskId, { startedAt: Date.now(), status: 'processing' })
+    this.onProgress?.({ taskId, stage: 'preparing', progress: 0, message: '开始分析...', stageProgress: 0, totalStages: STAGE_WEIGHTS.length })
+
+    try {
+      const ctx = this.createMinimalHistory(targetId)
+      ctx.streamTitle = title || ''
+
+      // Extract frames + get duration in parallel (skip audio extraction)
+      this.emitStageProgress(taskId, 'extracting', 0, '正在提取关键帧...')
+      const framesDir = path.join(this.tempDir, `${taskId}_frames`)
+      fs.mkdirSync(framesDir, { recursive: true })
+
+      const [videoDurationMs, rawFrames] = await Promise.all([
+        ffmpegService.getDuration(videoPath).catch(() => 0),
+        ffmpegService.extractFrames(videoPath, framesDir, 3000),
+      ])
+
+      if (videoDurationMs > 0) ctx.duration = videoDurationMs
+      this.emitStageComplete(taskId, 'extracting', `关键帧提取完成: ${rawFrames.length} 帧`)
+
+      // Vision analysis
+      const totalFrames = rawFrames.length
+      this.emitStageProgress(taskId, 'analyzing_frames', 0, `正在分析画面 (0/${totalFrames})...`)
+      const BATCH_SIZE = 3
+      const visionResults: FrameAnalysis[] = []
+
+      for (let batchStart = 0; batchStart < totalFrames; batchStart += BATCH_SIZE) {
+        const batchEnd = Math.min(batchStart + BATCH_SIZE, totalFrames)
+        const batch = rawFrames.slice(batchStart, batchEnd)
+        const batchResults = await this.visionService.analyzeFrames(batch)
+        visionResults.push(...batchResults)
+
+        const stagePct = Math.round((batchEnd / totalFrames) * 100)
+        this.emitStageProgress(taskId, 'analyzing_frames', stagePct, `正在分析画面 (${batchEnd}/${totalFrames})...`)
+      }
+
+      this.emitStageComplete(taskId, 'analyzing_frames', `画面分析完成: ${visionResults.length}/${totalFrames} 帧`)
+
+      // Group segments
+      this.emitStageProgress(taskId, 'generating_review', 0, '正在生成逐段拆解...')
+      const segments = this.groupSegments(visionResults, transcriptData.segments, ctx.duration || 0)
+      this.emitStageProgress(taskId, 'generating_review', 15, `已生成 ${segments.length} 个片段`)
+
+      // Generate segment prompts
+      const { AIChatService } = await import('#/services/AIChatServices')
+      const aiService = AIChatService.createService(
+        this.config.reviewAi.apiKey,
+        this.config.reviewAi.provider,
+        this.config.reviewAi.customBaseURL,
+      )
+
+      this.emitStageProgress(taskId, 'generating_review', 25, '正在生成创作提示词...')
+      for (let i = 0; i < segments.length; i++) {
+        const seg = segments[i]
+        try {
+          const segData = {
+            startTime: seg.startTime,
+            endTime: seg.endTime,
+            frames: seg.frames.map(f => ({
+              timestamp: f.timestampMs,
+              shotType: f.sceneType,
+              composition: f.composition,
+              cameraMovement: f.cameraMovement,
+              emotion: f.emotion,
+              description: f.description,
+              actions: f.actions,
+            })),
+            transcript: seg.transcript || '',
+          }
+          const prompts = await this.generateSegmentPrompts(aiService, segData)
+          seg.aiPrompts = prompts
+        } catch (err) {
+          logger.warn(`片段 ${i} 提示词生成失败: ${err}`)
+        }
+        const promptPct = 25 + Math.round(((i + 1) / segments.length) * 15)
+        this.emitStageProgress(taskId, 'generating_review', promptPct, `正在生成创作提示词 (${i + 1}/${segments.length})...`)
+      }
+
+      // Generate viral analysis
+      this.emitStageProgress(taskId, 'generating_review', 45, '正在分析爆款密码...')
+      const viralAnalysis = await this.generateViralAnalysis(aiService, ctx, transcriptData, segments)
+      this.emitStageProgress(taskId, 'generating_review', 55, '爆款分析完成')
+
+      // Generate content analysis report
+      this.emitStageProgress(taskId, 'generating_review', 65, '正在生成爆款分析报告...')
+      const fullTranscript = transcriptData.fullText || transcriptData.segments.map(s => s.text).join(' ')
+      const segmentsSummary = segments.map(s => {
+        const frameDescs = s.frames.map(f => `[${fmt(s.startTime)}] ${f.description}`).filter(Boolean).join('; ')
+        return `[${fmt(s.startTime)}-${fmt(s.endTime)}] ${frameDescs} | 文案: ${s.transcript || '无'}`
+      }).join('\n')
+
+      const reviewResult = await this.generateContentAnalysisReport(aiService, ctx, fullTranscript, segmentsSummary, viralAnalysis)
+      this.emitStageComplete(taskId, 'generating_review', '分析报告生成完成')
+
+      // Assemble full result
+      const fullResult: FullAnalysisResult = {
+        segments,
+        transcript: transcriptData,
+        viralAnalysis,
+        duration: ctx.duration || 0,
+      }
+
+      // Save to database — update existing review (created during transcribe step) or create new one
+      const reviewId = task.recordingId || taskId
+      const existingReview = liveReviewDao.getReviewById(reviewId)
+      if (existingReview) {
+        liveReviewDao.updateReview(reviewId, { notes: JSON.stringify(fullResult) })
+        if (reviewResult.success && reviewResult.review) {
+          liveReviewDao.updateReview(reviewId, { summaryJson: reviewResult.review.summaryJson })
+        }
+      } else if (reviewResult.success && reviewResult.review) {
+        liveReviewDao.updateReview(reviewResult.review.id, { notes: JSON.stringify(fullResult) })
+      }
+
+      videoTaskDao.updateTaskStatus(taskId, {
+        status: 'done',
+        progress: 100,
+        reviewId,
+        completedAt: Date.now(),
+      })
+      this.onProgress?.({ taskId, stage: 'done', progress: 100, message: '分析完成', stageProgress: 100, totalStages: STAGE_WEIGHTS.length })
+
+      logger.info(`内容监测AI分析完成: ${taskId}`)
+      return { success: true, reviewId }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      logger.error(`AI分析失败: ${msg}`, err)
+      this.emitFailed(taskId, msg)
+      return { success: false, error: msg }
+    }
+  }
+
   private groupSegments(
     frames: FrameAnalysis[],
     transcript: TranscriptSegment[],

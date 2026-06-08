@@ -12,8 +12,14 @@ const logger = createLogger('ContentMonitorManager')
 
 type FetchContentFn = (authorId: string, authorName: string) => Promise<ContentItem[]>
 
+type MonitorEntry = {
+  monitor: ContentMonitor
+  timer: ReturnType<typeof setInterval> | null
+  target: contentMonitorDao.ContentMonitorTargetData
+}
+
 class ContentMonitorManager {
-  private monitors: Map<string, { monitor: ContentMonitor; timer: ReturnType<typeof setInterval> | null }> = new Map()
+  private monitors: Map<string, MonitorEntry> = new Map()
   private fetchFnMap: Map<string, FetchContentFn> = new Map()
   private initialized = false
 
@@ -102,13 +108,13 @@ class ContentMonitorManager {
 
     const intervalMs = target.checkIntervalSeconds * 1000
     const timer = setInterval(() => {
-      this.checkTarget(target)
+      this.checkTarget(target.id)
     }, intervalMs)
 
-    this.monitors.set(target.id, { monitor, timer })
+    this.monitors.set(target.id, { monitor, timer, target })
     logger.info(`开始监测: ${target.platform}/${target.authorName} (${target.authorId}), 间隔 ${target.checkIntervalSeconds}s`)
 
-    this.checkTarget(target)
+    this.checkTarget(target.id)
   }
 
   private stopMonitoring(id: string): void {
@@ -121,12 +127,27 @@ class ContentMonitorManager {
     }
   }
 
-  private async checkTarget(target: contentMonitorDao.ContentMonitorTargetData): Promise<void> {
+  /** Update check interval on all running content monitors */
+  updateAllIntervals(intervalSeconds: number): void {
+    for (const [id, entry] of this.monitors) {
+      if (entry.timer) {
+        clearInterval(entry.timer)
+      }
+      const intervalMs = intervalSeconds * 1000
+      entry.timer = setInterval(() => {
+        this.checkTarget(id)
+      }, intervalMs)
+      entry.target.checkIntervalSeconds = intervalSeconds
+      logger.info(`更新内容监测间隔: ${entry.target.authorName}, 新间隔: ${intervalSeconds}s`)
+    }
+  }
+
+  private async checkTarget(targetId: string): Promise<void> {
+    const entry = this.monitors.get(targetId)
+    if (!entry) return
+    const target = entry.target
     const fetchFn = this.fetchFnMap.get(target.platform)
     if (!fetchFn) return
-
-    const entry = this.monitors.get(target.id)
-    if (!entry) return
 
     try {
       const items = await fetchFn(target.authorId, target.authorName)
@@ -330,3 +351,5 @@ class ContentMonitorManager {
 }
 
 export const contentMonitorManager = new ContentMonitorManager()
+
+export { ContentMonitorManager as ContentMonitorManagerClass }

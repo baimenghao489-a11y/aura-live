@@ -14,6 +14,30 @@ export interface SnapshotRow {
   orderCount: number | null
   onlineCount: number | null
   totalUserCount: number | null
+  // 罗盘经营数据
+  totalPV: number | null
+  feedRatio: number | null
+  feedPV: number | null
+  squareRatio: number | null
+  squarePV: number | null
+  searchRatio: number | null
+  searchPV: number | null
+  videoRatio: number | null
+  videoPV: number | null
+  otherRatio: number | null
+  otherPV: number | null
+  uvValue: number | null
+  payAmt: number | null
+  payCnt: number | null
+  gpm: number | null
+  avgOrderPrice: number | null
+  orderConversionRate: number | null
+  paidPV: number | null
+  paidRatio: number | null
+  paidCost: number | null
+  paidDirectGMV: number | null
+  paidDirectROI: number | null
+  paidOverallROI: number | null
   rawData: string | null
   createdAt: number
 }
@@ -30,6 +54,30 @@ export interface SnapshotData {
   orderCount: number | null
   onlineCount: number | null
   totalUserCount: number | null
+  // 罗盘经营数据
+  totalPV: number | null
+  feedRatio: number | null
+  feedPV: number | null
+  squareRatio: number | null
+  squarePV: number | null
+  searchRatio: number | null
+  searchPV: number | null
+  videoRatio: number | null
+  videoPV: number | null
+  otherRatio: number | null
+  otherPV: number | null
+  uvValue: number | null
+  payAmt: number | null
+  payCnt: number | null
+  gpm: number | null
+  avgOrderPrice: number | null
+  orderConversionRate: number | null
+  paidPV: number | null
+  paidRatio: number | null
+  paidCost: number | null
+  paidDirectGMV: number | null
+  paidDirectROI: number | null
+  paidOverallROI: number | null
   rawData: Record<string, unknown> | null
   createdAt: number
 }
@@ -47,6 +95,29 @@ function rowToData(row: SnapshotRow): SnapshotData {
     orderCount: row.orderCount,
     onlineCount: row.onlineCount,
     totalUserCount: row.totalUserCount,
+    totalPV: row.totalPV,
+    feedRatio: row.feedRatio,
+    feedPV: row.feedPV,
+    squareRatio: row.squareRatio,
+    squarePV: row.squarePV,
+    searchRatio: row.searchRatio,
+    searchPV: row.searchPV,
+    videoRatio: row.videoRatio,
+    videoPV: row.videoPV,
+    otherRatio: row.otherRatio,
+    otherPV: row.otherPV,
+    uvValue: row.uvValue,
+    payAmt: row.payAmt,
+    payCnt: row.payCnt,
+    gpm: row.gpm,
+    avgOrderPrice: row.avgOrderPrice,
+    orderConversionRate: row.orderConversionRate,
+    paidPV: row.paidPV,
+    paidRatio: row.paidRatio,
+    paidCost: row.paidCost,
+    paidDirectGMV: row.paidDirectGMV,
+    paidDirectROI: row.paidDirectROI,
+    paidOverallROI: row.paidOverallROI,
     rawData: row.rawData ? JSON.parse(row.rawData) : null,
     createdAt: row.createdAt,
   }
@@ -78,12 +149,8 @@ export function getSnapshotsByTimeRange(targetId: string, startTime: number, end
   return rows.map(rowToData)
 }
 
-export function insertSnapshot(data: Omit<SnapshotData, 'id' | 'createdAt'>): SnapshotData {
-  const db = getDb()
-  const now = Date.now()
-  const id = `${data.targetId}_${data.timestamp}`
-  db.insert(liveRoomSnapshots).values({
-    id,
+function toDbValues(data: Omit<SnapshotData, 'id' | 'createdAt'>) {
+  return {
     targetId: data.targetId,
     timestamp: data.timestamp,
     viewerCount: data.viewerCount,
@@ -94,7 +161,40 @@ export function insertSnapshot(data: Omit<SnapshotData, 'id' | 'createdAt'>): Sn
     orderCount: data.orderCount,
     onlineCount: data.onlineCount,
     totalUserCount: data.totalUserCount,
+    totalPV: data.totalPV,
+    feedRatio: data.feedRatio,
+    feedPV: data.feedPV,
+    squareRatio: data.squareRatio,
+    squarePV: data.squarePV,
+    searchRatio: data.searchRatio,
+    searchPV: data.searchPV,
+    videoRatio: data.videoRatio,
+    videoPV: data.videoPV,
+    otherRatio: data.otherRatio,
+    otherPV: data.otherPV,
+    uvValue: data.uvValue,
+    payAmt: data.payAmt,
+    payCnt: data.payCnt,
+    gpm: data.gpm,
+    avgOrderPrice: data.avgOrderPrice,
+    orderConversionRate: data.orderConversionRate,
+    paidPV: data.paidPV,
+    paidRatio: data.paidRatio,
+    paidCost: data.paidCost,
+    paidDirectGMV: data.paidDirectGMV,
+    paidDirectROI: data.paidDirectROI,
+    paidOverallROI: data.paidOverallROI,
     rawData: data.rawData ? JSON.stringify(data.rawData) : null,
+  }
+}
+
+export function insertSnapshot(data: Omit<SnapshotData, 'id' | 'createdAt'>): SnapshotData {
+  const db = getDb()
+  const now = Date.now()
+  const id = `${data.targetId}_${data.timestamp}`
+  db.insert(liveRoomSnapshots).values({
+    id,
+    ...toDbValues(data),
     createdAt: now,
   }).run()
   return {
@@ -112,17 +212,7 @@ export function insertSnapshotsBatch(data: Omit<SnapshotData, 'id' | 'createdAt'
     try {
       db.insert(liveRoomSnapshots).values({
         id: `${item.targetId}_${item.timestamp}`,
-        targetId: item.targetId,
-        timestamp: item.timestamp,
-        viewerCount: item.viewerCount,
-        likeCount: item.likeCount,
-        followerCount: item.followerCount,
-        giftAmount: item.giftAmount,
-        commentCount: item.commentCount,
-        orderCount: item.orderCount,
-        onlineCount: item.onlineCount,
-        totalUserCount: item.totalUserCount,
-        rawData: item.rawData ? JSON.stringify(item.rawData) : null,
+        ...toDbValues(item),
         createdAt: now,
       }).run()
       count++

@@ -2,6 +2,8 @@ import { createLogger } from '#/logger'
 import { monitorManager } from '#/monitor/MonitorManager'
 import { IPC_CHANNELS } from 'shared/ipcChannels'
 import { typedIpcMainHandle } from '#/utils'
+import { exportMonitorHistoryExcel } from '#/services/ExcelExportService'
+import { HotLiveDiscovery } from '#/monitor/HotLiveDiscovery'
 
 const logger = createLogger('MonitorIPC')
 
@@ -49,5 +51,19 @@ export function registerMonitorIPC(): void {
 
   typedIpcMainHandle(IPC_CHANNELS.tasks.monitor.updateHistoryLiveStats, (_event, historyId, stats) => {
     return monitorManager.updateHistoryLiveStats(historyId, stats)
+  })
+
+  typedIpcMainHandle(IPC_CHANNELS.tasks.monitor.exportExcel, async (_event, params) => {
+    return await exportMonitorHistoryExcel(params.historyId)
+  })
+
+  typedIpcMainHandle(IPC_CHANNELS.tasks.monitor.discoverHot, async (_event, platform?: string) => {
+    try {
+      return await HotLiveDiscovery.discover(platform)
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      logger.error('热门直播间发现失败', error)
+      return []
+    }
   })
 }

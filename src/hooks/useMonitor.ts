@@ -43,16 +43,13 @@ export const useMonitorStore = create<MonitorStore>()(
         const ids = targets?.monitoringIds || []
         if (ids.length > 0) {
           for (const targetId of ids) {
-            setTimeout(async () => {
-              try {
-                const status = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getStatus, targetId)
-                if (status && status.data?.isLiving) {
-                  useMonitorStore.getState().setStatus(targetId, status)
-                }
-              } catch (err) {
-                console.error('拉取初始监控状态失败:', err)
-              }
-            }, 2000)
+            try {
+              const status = await window.ipcRenderer.invoke(IPC_CHANNELS.tasks.monitor.getStatus, targetId)
+              // Always set status, even if null (clears stale status)
+              useMonitorStore.getState().setStatus(targetId, status || null)
+            } catch (err) {
+              console.error('拉取初始监控状态失败:', err)
+            }
           }
         }
       } catch (err) {

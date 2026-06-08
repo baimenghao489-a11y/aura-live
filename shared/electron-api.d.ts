@@ -128,6 +128,7 @@ export interface IpcChannels {
     conversionStats?: LiveConversionStats
     paidTrafficStats?: LivePaidTrafficStats
   }) => boolean
+  [IPC_CHANNELS.tasks.monitor.exportExcel]: (params: { historyId: string }) => Promise<{ success: boolean; filePath?: string; error?: string }>
   [IPC_CHANNELS.tasks.monitor.compassRealtimeData]: (data: {
     targetId?: string
     trafficStats?: LiveTrafficStats
@@ -146,6 +147,10 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.recording.openFolder]: () => void
   [IPC_CHANNELS.tasks.recording.deleteFile]: (fileId: string) => void
   [IPC_CHANNELS.tasks.recording.taskStatus]: (task: RecordingTask) => void
+  [IPC_CHANNELS.tasks.recording.getTranscription]: (fileId: string) => { transcription: WhisperResult | null; progress: TranscriptionProgress | null }
+  [IPC_CHANNELS.tasks.recording.startTranscription]: (fileId: string) => { success: boolean; error?: string }
+  [IPC_CHANNELS.tasks.recording.getTranscriptionProgress]: (fileId: string) => TranscriptionProgress | null
+  [IPC_CHANNELS.tasks.recording.syncFiles]: () => { synced: boolean; imported: number }
 
   // 直播回顾
   [IPC_CHANNELS.tasks.review.generate]: (params: { historyId: string; aiConfig: { apiKey: string; provider: string; model: string; customBaseURL?: string } }) => Promise<{ success: boolean; review?: any; error?: string }>
@@ -161,6 +166,20 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.videoTask.getByFileId]: (fileId: string) => any[]
   [IPC_CHANNELS.tasks.videoTask.delete]: (taskId: string) => boolean
   [IPC_CHANNELS.tasks.videoTask.taskStatus]: (task: any) => void
+
+  // 视频切片
+  [IPC_CHANNELS.tasks.clip.generate]: (input: { recordingFileId: string; historyId?: string; highlightMoments?: any[] }) => Promise<{ success: boolean; clips?: any[]; error?: string }>
+  [IPC_CHANNELS.tasks.clip.batchGenerate]: (input: { recordingFileId: string; historyId?: string }) => Promise<{ success: boolean; clips?: any[]; error?: string }>
+  [IPC_CHANNELS.tasks.clip.getClips]: () => any[]
+  [IPC_CHANNELS.tasks.clip.getClipById]: (clipId: string) => any | null
+  [IPC_CHANNELS.tasks.clip.getClipsByRecordingFileId]: (recordingFileId: string) => any[]
+  [IPC_CHANNELS.tasks.clip.getClipsByHistoryId]: (historyId: string) => any[]
+  [IPC_CHANNELS.tasks.clip.updateClip]: (clipId: string, updates: { aiTitle?: string; aiDescription?: string; aiTags?: string; coverPath?: string }) => boolean
+  [IPC_CHANNELS.tasks.clip.deleteClip]: (clipId: string) => boolean
+  [IPC_CHANNELS.tasks.clip.regenerateTitle]: (clipId: string) => Promise<{ success: boolean; title?: string; description?: string; tags?: string[]; error?: string }>
+
+  // 热门直播间发现
+  [IPC_CHANNELS.tasks.monitor.discoverHot]: (platform?: string) => Promise<any[]>
 
   // 通知推送
   [IPC_CHANNELS.tasks.notifier.send]: (params: { payload: any }) => any[]
@@ -184,6 +203,8 @@ export interface IpcChannels {
   [IPC_CHANNELS.tasks.contentMonitor.downloadProgress]: (progress: { recordId: string; received: number; total: number; percent: number }) => void
   [IPC_CHANNELS.tasks.contentMonitor.openFolder]: (params: { filePath: string }) => void
   [IPC_CHANNELS.tasks.contentMonitor.startVideoAnalysis]: (params: { awemeId: string; authorName: string; targetId: string; title?: string }) => Promise<{ success: boolean; task?: any; error?: string }>
+  [IPC_CHANNELS.tasks.contentMonitor.transcribeVideoContent]: (params: { awemeId: string; authorName: string; targetId: string; title?: string; filePath?: string }) => Promise<{ success: boolean; segments?: Array<{ startMs: number; endMs: number; text: string }>; fullText?: string; error?: string }>
+  [IPC_CHANNELS.tasks.contentMonitor.analyzeVideoContent]: (params: { awemeId: string; targetId: string; title?: string; authorName?: string }) => Promise<{ success: boolean; reviewId?: string; error?: string }>
 
   // Updater
   [IPC_CHANNELS.updater.checkUpdate]: () => Promise<
@@ -203,9 +224,14 @@ export interface IpcChannels {
   [IPC_CHANNELS.chrome.setPath]: (path: string) => void
   [IPC_CHANNELS.chrome.saveState]: (accountId: string, state: string) => void
 
+  // 抖音 Cookie
+  [IPC_CHANNELS.douyinCookie.get]: () => { cookie: string; updatedAt: number | null; exists: boolean }
+  [IPC_CHANNELS.douyinCookie.set]: (cookie: string) => boolean
+
   // App
   [IPC_CHANNELS.app.openLogFolder]: () => void
   [IPC_CHANNELS.app.openExternal]: (url: string) => void
+  [IPC_CHANNELS.app.getMediaUrl]: (filePath: string) => { url: string; format: string }
   [IPC_CHANNELS.app.notifyUpdate]: (arg: {
     currentVersion: string
     latestVersion: string
@@ -213,10 +239,15 @@ export interface IpcChannels {
   }) => void
   [IPC_CHANNELS.app.getProviders]: () => Record<string, ProviderInfo>
   [IPC_CHANNELS.app.providersUpdated]: (providers: Record<string, ProviderInfo>) => void
-  [IPC_CHANNELS.app.saveFileDialog]: (params: { defaultName: string; content: string }) => Promise<{ success: boolean; filePath?: string }>
+  [IPC_CHANNELS.app.saveFileDialog]: (options: { defaultName: string; content: string }) => Promise<{ success: boolean; filePath?: string }>
+  [IPC_CHANNELS.app.saveMonitorConfig]: (config: MonitorConfig) => Promise<void>
+  [IPC_CHANNELS.app.loadMonitorConfig]: () => Promise<MonitorConfig | null>
+  [IPC_CHANNELS.app.getProvidersContent]: () => Promise<string>
+  [IPC_CHANNELS.app.saveProvidersContent]: (content: string) => Promise<{ success: boolean }>
+  [IPC_CHANNELS.app.refreshProvidersFromCDN]: () => Promise<{ success: boolean }>
 
   [IPC_CHANNELS.account.switch]: (params: { account: Account }) => void
-  [IPC_CHANNELS.account.getAllAccounts]: () => { id: string; platform: string; accountName: string; avatarUrl: string | null; status: string; createdAt: number; updatedAt: number }[]
+  [IPC_CHANNELS.account.getAllAccounts]: () => { id: string; platform: string; accountName: string; avatarUrl: string | null; status: string; tags: string[] | null; contentStyle: string | null; createdAt: number; updatedAt: number }[]
   [IPC_CHANNELS.account.getAccountById]: (id: string) => { id: string; platform: string; accountName: string; avatarUrl: string | null; status: string; createdAt: number; updatedAt: number } | null
   [IPC_CHANNELS.account.createAccount]: (data: { id: string; platform: string; accountName: string; avatarUrl: string | null; cookie: string | null; status: string }) => any
   [IPC_CHANNELS.account.updateAccount]: (id: string, updates: Record<string, unknown>) => boolean

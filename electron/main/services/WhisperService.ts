@@ -90,9 +90,16 @@ export class WhisperService {
   }
 
   private async transcribeViaLocal(audioPath: string): Promise<WhisperResult> {
-    const modelSize = this.config.localModelSize || 'small'
+    const modelSize = this.config.localModelSize || 'tiny'
 
     this.emitProgress(`正在加载 Whisper ${modelSize} 模型（首次运行需下载约 1.5GB）...`)
+
+    // Get audio duration beforehand to estimate progress
+    const audioDurationMs = await this.getAudioDuration(audioPath)
+    const transcribeStartTime = Date.now()
+    // Estimate: tiny model on CPU processes ~2x real-time
+    // Base estimate on 2x real-time, minimum 30s for very short clips
+    const estimatedTotalMs = Math.max(audioDurationMs * 2, 30000)
 
     const pythonCode = `
 import io
@@ -106,11 +113,17 @@ os.environ["HF_ENDPOINT"] = "https://hf-mirror.com"
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
 
 import json
-
 import logging
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("huggingface_hub").setLevel(logging.WARNING)
 logging.basicConfig(level=logging.INFO, format='%(levelname)s:%(name)s:%(message)s')
+
+# zhconv: pure-Python Traditional Chinese -> Simplified Chinese converter
+try:
+    import zhconv
+    ZHCONV_AVAILABLE = True
+except ImportError:
+    ZHCONV_AVAILABLE = False
 
 try:
     from faster_whisper import WhisperModel
@@ -123,7 +136,7 @@ import warnings
 warnings.filterwarnings("ignore", message=".*symlink.*", category=UserWarning)
 
 audio_path = sys.argv[1]
-model_size = sys.argv[2] if len(sys.argv) > 2 else "small"
+model_size = sys.argv[2] if len(sys.argv) > 2 else "tiny"
 
 model_id = f"Systran/faster-whisper-{model_size}"
 local_dir = os.path.join(constants.HF_HUB_CACHE, f"models--{model_id.replace('/', '--')}")
@@ -141,17 +154,41 @@ else:
     print(f"DOWNLOAD_PROGRESS:100:模型已缓存", file=sys.stderr, flush=True)
 
 model = WhisperModel(model_size, device="cpu", compute_type="int8")
+
+import threading
+import time
+
+# Heartbeat thread: emit progress every 3s so Node.js knows we're alive
+heartbeat_stop = threading.Event()
+def heartbeat():
+    dots = 0
+    while not heartbeat_stop.is_set():
+        print(f"HEARTBEAT:processing 正在语音转文字{'.' * dots}", file=sys.stderr, flush=True)
+        dots = (dots + 1) % 4
+        heartbeat_stop.wait(3)
+t = threading.Thread(target=heartbeat, daemon=True)
+t.start()
+
 segments, info = model.transcribe(audio_path, language="zh", beam_size=5)
+
+heartbeat_stop.set()
+t.join(timeout=2)
 
 result = {"segments": [], "full_text": ""}
 full_text_parts = []
 for seg in segments:
+    raw_text = seg.text.strip()
+    # Traditional Chinese -> Simplified Chinese
+    if ZHCONV_AVAILABLE:
+        clean_text = zhconv.convert(raw_text, 'zh-cn')
+    else:
+        clean_text = raw_text
     result["segments"].append({
         "start_ms": int(seg.start * 1000),
         "end_ms": int(seg.end * 1000),
-        "text": seg.text.strip()
+        "text": clean_text
     })
-    full_text_parts.append(seg.text.strip())
+    full_text_parts.append(clean_text)
 
 result["full_text"] = " ".join(full_text_parts)
 result["duration_ms"] = int(info.duration * 1000) if info.duration else 0
@@ -166,6 +203,15 @@ print(json.dumps(result, ensure_ascii=False))
         const trimmed = line.trim()
         if (!trimmed) return
 
+        if (trimmed.startsWith('HEARTBEAT:')) {
+          // Calculate estimated progress based on elapsed time vs estimated total
+          const elapsedMs = Date.now() - transcribeStartTime
+          // Clamp progress between 0 and 95% (100% is reserved for completion)
+          const estimatedPct = Math.min(Math.round((elapsedMs / estimatedTotalMs) * 95), 95)
+          this.emitProgress('正在语音转文字...', estimatedPct)
+          return
+        }
+
         if (trimmed.startsWith('DOWNLOAD_PROGRESS:')) {
           const parts = trimmed.split(':')
           const pct = parseInt(parts[1], 10)
@@ -179,12 +225,6 @@ print(json.dumps(result, ensure_ascii=False))
         if (progressMatch) {
           const pct = parseInt(progressMatch[1], 10)
           this.emitProgress('正在下载 Whisper 模型...', Math.round(pct * 0.8))
-          return
-        }
-
-        const processingMatch = trimmed.match(/Processing audio/i)
-        if (processingMatch) {
-          this.emitProgress('正在语音转文字...', 85)
           return
         }
 
@@ -210,7 +250,11 @@ print(json.dumps(result, ensure_ascii=False))
       logger.info(`本地 Whisper 转写完成: ${result.segments.length} 段`)
       return {
         fullText: result.full_text || '',
-        segments: result.segments || [],
+        segments: (result.segments || []).map((s: any) => ({
+          startMs: s.start_ms ?? s.startMs ?? 0,
+          endMs: s.end_ms ?? s.endMs ?? 0,
+          text: s.text || '',
+        })),
         durationMs: result.duration_ms || 0,
       }
     } finally {
@@ -218,7 +262,34 @@ print(json.dumps(result, ensure_ascii=False))
     }
   }
 
-  private runPython(args: string[], onStderr?: (line: string) => void): Promise<string> {
+  /**
+   * 使用 ffprobe 获取音频文件时长（毫秒）
+   */
+  private async getAudioDuration(audioPath: string): Promise<number> {
+    return new Promise((resolve) => {
+      const cmd = process.platform === 'win32' ? 'ffprobe' : 'ffprobe'
+      const proc = spawn(cmd, [
+        '-v', 'error',
+        '-show_entries', 'format=duration',
+        '-of', 'csv=p=0',
+        audioPath,
+      ], { stdio: ['ignore', 'pipe', 'pipe'] })
+
+      let stdout = ''
+      proc.stdout.on('data', (data: Buffer) => { stdout += data.toString() })
+      proc.on('close', (code) => {
+        if (code === 0) {
+          const seconds = Number.parseFloat(stdout.trim())
+          resolve(Number.isFinite(seconds) ? seconds * 1000 : 0)
+        } else {
+          resolve(0)
+        }
+      })
+      proc.on('error', () => resolve(0))
+    })
+  }
+
+  private runPython(args: string[], onStderr?: (line: string) => void, timeoutMs = 3600000): Promise<string> {
     return new Promise((resolve, reject) => {
       const pythonCommands = process.platform === 'win32'
         ? ['python', 'python3', 'py']
@@ -242,6 +313,12 @@ print(json.dumps(result, ensure_ascii=False))
         let stderr = ''
         let stderrBuf = ''
 
+        // Timeout: kill process if it runs too long
+        const timeout = setTimeout(() => {
+          proc.kill('SIGTERM')
+          reject(new Error(`转录超时 (${timeoutMs / 60000}分钟)，请尝试更短的视频或更大的模型。`))
+        }, timeoutMs)
+
         proc.stdout.on('data', (data: Buffer) => { stdout += data.toString('utf-8') })
 
         proc.stderr.on('data', (data: Buffer) => {
@@ -258,6 +335,7 @@ print(json.dumps(result, ensure_ascii=False))
         })
 
         proc.on('close', (code) => {
+          clearTimeout(timeout)
           if (stderrBuf.trim()) {
             onStderr?.(stderrBuf.trim())
           }

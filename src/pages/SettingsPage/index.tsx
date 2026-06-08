@@ -3,10 +3,11 @@ import { useLocation } from 'react-router'
 import { Title } from '@/components/common/Title'
 import { AccountSetting } from '@/pages/SettingsPage/components/AccountSetting'
 import { BrowserSetting } from '@/pages/SettingsPage/components/BrowserSetting'
+import { DouyinCookieSetting } from '@/pages/SettingsPage/components/DouyinCookieSetting'
 import { DevSetting } from '@/pages/SettingsPage/components/DevSetting'
 import { OtherSetting } from '@/pages/SettingsPage/components/OtherSetting'
+import { ProviderSetting } from '@/pages/SettingsPage/components/ProviderSetting'
 import { UpdateSetting } from '@/pages/SettingsPage/components/UpdateSetting'
-import ModelSetting from '@/pages/SettingsPage/components/ModelSetting'
 
 export default function Settings() {
   const location = useLocation()
@@ -28,10 +29,9 @@ export default function Settings() {
 
       <div className="space-y-8">
         <BrowserSetting />
-        <div id="model">
-          <ModelSetting />
-        </div>
+        <DouyinCookieSetting />
         <UpdateSetting />
+        <ProviderSetting />
         <AccountSetting />
         <DevSetting />
         <OtherSetting />

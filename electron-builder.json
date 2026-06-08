@@ -11,7 +11,7 @@
     {
       "from": "resources/",
       "to": "resources/",
-      "filter": ["ffmpeg/**"]
+      "filter": ["ffmpeg/**", "playwright/**"]
     }
   ],
   "mac": {
@@ -25,14 +25,16 @@
     "icon": "public/favicon.png"
   },
   "win": {
+    "executableName": "aura-live",
     "target": [
       {
         "target": "nsis",
         "arch": ["x64"]
       }
     ],
-    "icon": "public/favicon.ico",
-    "artifactName": "${productName}_${version}_windows_${arch}.${ext}"
+    "icon": "public/favicon.png",
+    "artifactName": "${productName}_${version}_windows_${arch}.${ext}",
+    "signAndEditExecutable": false
   },
   "nsis": {
     "oneClick": false,

@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/hooks/useToast'
 import { useMonitorActions, useMonitorStore } from '@/hooks/useMonitor'
+import { IPC_CHANNELS } from 'shared/ipcChannels'
 
 const platformOptions: { value: MonitorPlatform; label: string; placeholder: string }[] = [
   { value: 'douyin', label: '抖音', placeholder: 'https://live.douyin.com/...' },
@@ -33,12 +34,14 @@ export default function EditMonitorPage() {
   const [platform, setPlatform] = useState<MonitorPlatform>(target?.platform || 'douyin')
   const [url, setUrl] = useState(target?.url || '')
   const [alias, setAlias] = useState(target?.alias || target?.hostName || '')
+  const [interval, setInterval] = useState(target?.interval || 30)
 
   useEffect(() => {
     if (target) {
       setPlatform(target.platform)
       setUrl(target.url)
       setAlias(target.alias || target.hostName)
+      setInterval(target.interval || 30)
     }
   }, [target])
 
@@ -64,6 +67,7 @@ export default function EditMonitorPage() {
       url: url.trim(),
       alias: alias.trim() || undefined,
       hostName: alias.trim() || url.trim(),
+      interval,
     })
     setSaving(false)
     if (result?.ok) {
@@ -121,6 +125,24 @@ export default function EditMonitorPage() {
               value={alias}
               onChange={e => setAlias(e.target.value)}
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label>检测间隔（秒）</Label>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min={5}
+                max={600}
+                value={interval}
+                onChange={e => setInterval(Math.max(5, Math.min(600, parseInt(e.target.value) || 30)))}
+                className="w-24"
+              />
+              <span className="text-xs text-muted-foreground">
+                {interval < 60 ? `每 ${interval} 秒检测一次` : `每 ${Math.round(interval / 60)} 分钟检测一次`}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">建议 15~60 秒</p>
           </div>
 
           <Card className="border-dashed">

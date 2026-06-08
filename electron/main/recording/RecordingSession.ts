@@ -16,14 +16,16 @@ export class RecordingSession {
   private streamUrl: string
   private hostName: string
   private platform: MonitorPlatform
+  private recordingFormat: string
   private stopped = false
   private hlsPollTimer: ReturnType<typeof setTimeout> | null = null
 
-  constructor(targetId: string, streamUrl: string, hostName: string, platform: MonitorPlatform) {
+  constructor(targetId: string, streamUrl: string, hostName: string, platform: MonitorPlatform, format: string = 'mp4') {
     this.targetId = targetId
     this.streamUrl = streamUrl
     this.hostName = hostName
     this.platform = platform
+    this.recordingFormat = format
   }
 
   get isRecording(): boolean {
@@ -46,9 +48,14 @@ export class RecordingSession {
   }
 
   get format(): string {
+    // HLS must use TS container
     if (this.streamUrl.includes('.m3u8')) return 'ts'
-    if (this.streamUrl.includes('.flv')) return 'flv'
-    return 'flv'
+    // HTTP-FLV streams contain FLV data regardless of configured format
+    // Common patterns: .flv extension, /flv/ in path, or "flv" query param
+    const urlLower = this.streamUrl.toLowerCase()
+    if (urlLower.includes('.flv') || urlLower.includes('/flv/') || urlLower.includes('format=flv')) return 'flv'
+    // Use the configured format (from RecordingConfig), default to mp4
+    return this.recordingFormat || 'mp4'
   }
 
   async start(outputDir: string): Promise<boolean> {

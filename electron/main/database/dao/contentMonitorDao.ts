@@ -11,6 +11,8 @@ export interface ContentMonitorTargetRow {
   homeUrl: string | null
   checkIntervalSeconds: number
   isEnabled: number
+  isNotify: number
+  notifyScheduleTime: string | null
   lastCheckAt: number | null
   createdAt: number
   updatedAt: number
@@ -166,7 +168,9 @@ export function insertTarget(data: {
     id, platform: data.platform, authorId: data.authorId, authorName: data.authorName,
     avatarUrl: data.avatarUrl, homeUrl: data.homeUrl,
     checkIntervalSeconds: data.checkIntervalSeconds ?? 300,
-    isEnabled: data.isEnabled !== false, lastCheckAt: undefined, createdAt: now, updatedAt: now,
+    isEnabled: data.isEnabled !== false, isNotify: data.isNotify !== false,
+    notifyScheduleTime: data.notifyScheduleTime, lastCheckAt: undefined,
+    createdAt: now, updatedAt: now,
   }
 }
 

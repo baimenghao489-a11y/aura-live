@@ -59,6 +59,9 @@ export const IPC_CHANNELS = {
       compassRealtimeData: 'tasks:monitor:compassRealtimeData',
       monitorEvent: 'tasks:monitor:monitorEvent',
       wsEvent: 'tasks:monitor:wsEvent',
+      exportExcel: 'tasks:monitor:exportExcel',
+      // 热门直播间发现
+      discoverHot: 'tasks:monitor:discoverHot',
     },
     // 经营数据采集
     businessData: {
@@ -77,6 +80,10 @@ export const IPC_CHANNELS = {
       openFolder: 'tasks:recording:openFolder',
       deleteFile: 'tasks:recording:deleteFile',
       taskStatus: 'tasks:recording:taskStatus',
+      getTranscription: 'tasks:recording:getTranscription',
+      startTranscription: 'tasks:recording:startTranscription',
+      getTranscriptionProgress: 'tasks:recording:getTranscriptionProgress',
+      syncFiles: 'tasks:recording:syncFiles',
     },
     // 直播回顾
     review: {
@@ -94,6 +101,18 @@ export const IPC_CHANNELS = {
       getByFileId: 'tasks:videoTask:getByFileId',
       delete: 'tasks:videoTask:delete',
       taskStatus: 'tasks:videoTask:taskStatus',
+    },
+    // 视频切片
+    clip: {
+      generate: 'tasks:clip:generate',
+      batchGenerate: 'tasks:clip:batchGenerate',
+      getClips: 'tasks:clip:getClips',
+      getClipById: 'tasks:clip:getClipById',
+      getClipsByRecordingFileId: 'tasks:clip:getClipsByRecordingFileId',
+      getClipsByHistoryId: 'tasks:clip:getClipsByHistoryId',
+      updateClip: 'tasks:clip:updateClip',
+      deleteClip: 'tasks:clip:deleteClip',
+      regenerateTitle: 'tasks:clip:regenerateTitle',
     },
     // 通知推送
     notifier: {
@@ -119,6 +138,8 @@ export const IPC_CHANNELS = {
       downloadProgress: 'tasks:contentMonitor:downloadProgress',
       openFolder: 'tasks:contentMonitor:openFolder',
       startVideoAnalysis: 'tasks:contentMonitor:startVideoAnalysis',
+      transcribeVideoContent: 'tasks:contentMonitor:transcribeVideoContent',
+      analyzeVideoContent: 'tasks:contentMonitor:analyzeVideoContent',
     },
   },
   recording: {
@@ -135,6 +156,10 @@ export const IPC_CHANNELS = {
     selectPath: 'chrome:selectPath',
     toggleDevTools: 'chrome:toggleDevTools',
     saveState: 'chrome:saveState',
+  },
+  douyinCookie: {
+    get: 'douyinCookie:get',
+    set: 'douyinCookie:set',
   },
   updater: {
     checkUpdate: 'updater:checkUpdate',
@@ -158,9 +183,15 @@ export const IPC_CHANNELS = {
     openLogFolder: 'app:openLogFolder',
     notifyUpdate: 'app:notifyUpdate',
     openExternal: 'app:openExternal',
+    getMediaUrl: 'app:getMediaUrl',
     getProviders: 'app:getProviders',
     providersUpdated: 'app:providersUpdated',
     saveFileDialog: 'app:saveFileDialog',
+    saveMonitorConfig: 'app:saveMonitorConfig',
+    loadMonitorConfig: 'app:loadMonitorConfig',
+    getProvidersContent: 'app:getProvidersContent',
+    saveProvidersContent: 'app:saveProvidersContent',
+    refreshProvidersFromCDN: 'app:refreshProvidersFromCDN',
   },
   aiProvider: {
     getAllConfigs: 'aiProvider:getAllConfigs',
