@@ -13,15 +13,31 @@ on:
       - ".gitignore"
       - ".github/**"
       - "!.github/workflows/build.yml"
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ${{ matrix.os }}
 
     strategy:
+      fail-fast: false
       matrix:
-        # macos-13 采用 intel 架构，见 https://docs.github.com/en/actions/using-github-hosted-runners/using-github-hosted-runners/about-github-hosted-runners#standard-github-hosted-runners-for-public-repositories
-        os: [macos-latest, windows-latest] # os: [macos-latest, windows-latest, macos-13] 
+        # macos-14 = Apple Silicon (arm64)  ·  macos-13 = Intel (x64)
+        # https://docs.github.com/en/actions/using-github-hosted-runners/using-github-hosted-runners/about-github-hosted-runners#standard-github-hosted-runners-for-public-repositories
+        os: [macos-14, macos-13, windows-latest]
+        include:
+          - os: macos-14
+            arch: arm64
+            build_script: build:mac:arm64
+            artifact_name: release_on_macos-arm64
+          - os: macos-13
+            arch: x64
+            build_script: build:mac:x64
+            artifact_name: release_on_macos-x64
+          - os: windows-latest
+            arch: x64
+            build_script: build:win
+            artifact_name: release_on_windows-x64
 
     steps:
       - name: Checkout Code
@@ -40,18 +56,27 @@ jobs:
           version: 10
 
       - name: Install Dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
+      # 关键：electron-builder 跨平台默认会探测签名，没设 CSC_* 变量时会卡在交互输入
       - name: Build Release Files
-        run: pnpm build
+        run: pnpm ${{ matrix.build_script }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 没配 Apple 证书时关闭自动签名，CI 不会失败
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+          # Windows 同样：没有 EV 证书时关闭签名
+          WIN_CSC_LINK: ""
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
-        with: 
-          name: release_on_${{ matrix. os }}
+        with:
+          name: ${{ matrix.artifact_name }}
           path: |
-            release/*/*.exe
             release/*/*.dmg
+            release/*/*.exe
+            release/*/*.zip
+            release/*/*.blockmap
+            release/*/latest*.yml
+          if-no-files-found: warn
           retention-days: 7
