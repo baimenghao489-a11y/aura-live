@@ -1,0 +1,46 @@
+{
+  "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
+  "appId": "com.auralive.app",
+  "asar": true,
+  "directories": {
+    "output": "release/${version}"
+  },
+  "electronLanguages": ["zh-CN", "en-US"],
+  "files": ["dist-electron", "dist"],
+  "extraResources": [
+    {
+      "from": "resources/",
+      "to": "resources/",
+      "filter": ["ffmpeg/**", "playwright/**"]
+    }
+  ],
+  "mac": {
+    "artifactName": "${productName}_${version}_macos_${arch}.${ext}",
+    "target": [
+      {
+        "target": "dmg",
+        "arch": ["x64", "arm64"]
+      }
+    ],
+    "icon": "public/favicon.png"
+  },
+  "win": {
+    "executableName": "aura-live",
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "public/favicon.png",
+    "artifactName": "${productName}_${version}_windows_${arch}.${ext}",
+    "signAndEditExecutable": false
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "deleteAppDataOnUninstall": false,
+    "differentialPackage": true
+  }
+}
